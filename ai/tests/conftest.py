@@ -53,3 +53,28 @@ def make_client(settings: Settings):
         return OllamaClient(settings, transport=httpx.MockTransport(fake))
 
     return factory
+
+
+def model_router(fields: list[dict] | None = None, clauses: list[dict] | None = None, calls: int = 12) -> FakeOllama:
+    """A fake extraction model: every field call answers ``fields`` (a model may also name fields it was not asked
+    for), every clause call answers ``clauses``. Requests are recorded in order like FakeOllama's."""
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        system = json.loads(request.content)["messages"][0]["content"]
+        if "clauseType" in system:
+            return ollama_answer({"clauses": clauses or []})
+        return ollama_answer({"fields": fields or []})
+
+    return FakeOllama(*([handle] * calls))
+
+
+def asked_fields(body: dict) -> list[str]:
+    """The field keys a recorded field call asked for."""
+    user = body["messages"][-1]["content"]
+    fields = user.split("Fields, encoded as JSON:\n", 1)[1].split("\n\nPassages", 1)[0]
+    return [field["key"] for field in json.loads(fields)]
+
+
+def sent_passages(body: dict) -> list[int]:
+    """The passage ids a recorded call sent."""
+    return [passage["id"] for passage in json.loads(body["messages"][-1]["content"].rsplit("Passages, encoded as JSON:\n", 1)[1])]

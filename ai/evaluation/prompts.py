@@ -10,13 +10,14 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
+from pathlib import Path
 
 from pydantic import BaseModel
 
-from app import assistant_service, contract_service, embedding_service, structured_chat
+from app import assistant_service, contract_service, embedding_service, field_rules, structured_chat
 from app.answer_schema import answer_schema
 from app.assistant_schemas import AssistantAnswer
-from app.contract_schemas import ModelExtraction
+from app.contract_schemas import ModelClauseList, ModelFieldList
 
 
 @dataclass(frozen=True)
@@ -39,7 +40,19 @@ def schema_text(model_type: type[BaseModel]) -> str:
 
 CONTRACT_EXTRACTION = PromptVersion(
     contract_service.PROMPT_VERSION,
-    (contract_service.SYSTEM_PROMPT, structured_chat.REPAIR_PROMPT, schema_text(ModelExtraction)),
+    (
+        contract_service.FIELDS_PROMPT,
+        contract_service.CLAUSES_PROMPT,
+        structured_chat.REPAIR_PROMPT,
+        schema_text(ModelFieldList),
+        schema_text(ModelClauseList),
+        # The hints and topic groups are part of what the model is asked; the patterns decide values without it.
+        json.dumps(field_rules.FIELD_HINTS, sort_keys=True, ensure_ascii=False),
+        json.dumps(field_rules.FIELD_GROUPS, sort_keys=True, ensure_ascii=False),
+        json.dumps(field_rules.GROUP_KEYWORDS, sort_keys=True, ensure_ascii=False),
+        json.dumps(field_rules.SUPPORT_KEYWORDS, sort_keys=True, ensure_ascii=False),
+        Path(field_rules.__file__).read_text(encoding="utf-8").replace("\r\n", "\n"),
+    ),
 )
 ASSISTANT = PromptVersion(
     assistant_service.PROMPT_VERSION,

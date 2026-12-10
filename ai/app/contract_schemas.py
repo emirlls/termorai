@@ -9,6 +9,8 @@ MAX_PASSAGES = 2_000
 MAX_PASSAGE_CHARACTERS = 8_000
 VALUE_MAX_LENGTH = 300
 EVIDENCE_MAX_LENGTH = 200
+# What the model may write as a quote; kept short because every output token costs seconds on a CPU-only server.
+MODEL_EVIDENCE_MAX_LENGTH = 120
 EXCERPT_MAX_LENGTH = 300
 MAX_CLAUSES = 15
 
@@ -54,25 +56,28 @@ class ContractExtractionRequest(ApiModel):
 
 
 class ModelField(ApiModel):
-    """One value as the model writes it: the passage id it read it from and a verbatim quote."""
+    """One value as the model writes it: the passage id it read it from and a short verbatim quote."""
 
     key: str = Field(max_length=64)
     value: limited_text(VALUE_MAX_LENGTH) | None = None
-    evidence: limited_text(EVIDENCE_MAX_LENGTH) | None = None
+    evidence: limited_text(MODEL_EVIDENCE_MAX_LENGTH) | None = None
     passage: int | None = None
     quality: Quality | None = None
 
 
 class ModelClause(ApiModel):
+    """A notable clause as the model names it: its type and passage only; the excerpt is cut from that passage."""
+
     clause_type: ClauseType
-    heading: limited_text(200) | None = None
-    excerpt: limited_text(EXCERPT_MAX_LENGTH)
-    passage: int | None = None
+    passage: int
     quality: Quality | None = None
 
 
-class ModelExtraction(ApiModel):
+class ModelFieldList(ApiModel):
     fields: limited_list(ModelField, MAX_FIELDS) = Field(default_factory=list)
+
+
+class ModelClauseList(ApiModel):
     clauses: limited_list(ModelClause, MAX_CLAUSES) = Field(default_factory=list)
 
 

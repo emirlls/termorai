@@ -50,3 +50,11 @@ async def test_without_sources_the_model_is_told_there_are_none(make_client) -> 
 
     assert answer.insufficient_evidence is True
     assert "No passages were found" in fake.requests[0]["messages"][-1]["content"]
+
+
+def test_characters_of_other_scripts_are_removed_from_the_answer() -> None:
+    answer = AssistantAnswer(answer="Bildirim süresi 15 gün也 [S1].", insufficient_evidence=False, citations=["S1"])
+
+    grounded = ground_answer(answer, {"S1"})
+
+    assert grounded.answer == "Bildirim süresi 15 gün [S1]."

@@ -8,11 +8,11 @@ from evaluation.suites.assistant import AssistantSuite
 from evaluation.suites.extraction import ExtractionSuite, matches
 from evaluation.suites.retrieval import RetrievalSuite
 from evaluation.cases import ExpectedField
-from tests.conftest import FakeOllama, ollama_answer, ollama_embeddings, unit_vector
+from tests.conftest import FakeOllama, model_router, ollama_answer, ollama_embeddings, unit_vector
 
 EXTRACTION = ExtractionCase.model_validate({
-    "id": "e1", "language": "tr",
-    "passages": [{"index": 0, "pageNumber": 1, "text": "Sözleşme 31.12.2026 tarihinde sona erer. Ödeme 90 gün içinde yapılır."}],
+    "id": "e1", "language": "en",
+    "passages": [{"index": 0, "pageNumber": 1, "text": "The agreement ends on 31 December 2026. Invoices are settled in 90 days. No notice is needed."}],
     "expected": [{"key": "EndDate", "value": "2026-12-31", "pageNumber": 1}, {"key": "PaymentDays", "value": "90"}],
     "absent": ["NoticePeriodDays", "ContractValue"],
 })
@@ -23,11 +23,11 @@ def metrics(report) -> dict:
 
 
 async def test_extraction_counts_correct_values_pages_and_hallucinations(make_client, settings: Settings) -> None:
-    fake = FakeOllama(ollama_answer({"fields": [
-        {"key": "EndDate", "value": "2026-12-31", "evidence": "31.12.2026 tarihinde sona erer", "passage": 0, "quality": "high"},
-        {"key": "PaymentDays", "value": "60", "evidence": "Ödeme 90 gün içinde yapılır", "passage": 0, "quality": "high"},
-        {"key": "NoticePeriodDays", "value": "90", "evidence": "Ödeme 90 gün içinde yapılır", "passage": 0, "quality": "low"},
-    ], "clauses": []}))
+    fake = model_router([
+        {"key": "EndDate", "value": "2026-12-31", "evidence": "ends on 31 December 2026", "passage": 0, "quality": "high"},
+        {"key": "PaymentDays", "value": "60", "evidence": "Invoices are settled in 90 days", "passage": 0, "quality": "high"},
+        {"key": "NoticePeriodDays", "value": "90", "evidence": "No notice is needed", "passage": 0, "quality": "low"},
+    ])
 
     report = await run_suite(ExtractionSuite(make_client(fake), settings), Dataset("extraction", "1", "0" * 64, [EXTRACTION]), settings)
 
@@ -36,6 +36,7 @@ async def test_extraction_counts_correct_values_pages_and_hallucinations(make_cl
     assert values["citationPageAccuracy"] == 1.0
     assert values["hallucinationRate"] == 0.5
     assert report.cases[0].scores["wrong"] == ["PaymentDays=60"]
+    assert report.cases[0].scores["hallucinated"] == ["NoticePeriodDays"]
 
 
 def test_values_match_by_type() -> None:

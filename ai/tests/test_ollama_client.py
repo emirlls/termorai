@@ -20,7 +20,7 @@ async def test_a_chat_sends_the_cpu_friendly_options(make_client) -> None:
 
     assert answer == "Merhaba"
     request = fake.requests[0]
-    assert "think" not in request
+    assert request["think"] is False  # the default model is hybrid: thinking stays off
     assert request["stream"] is False
     assert request["keep_alive"] == "30m"
     assert request["options"] == {"temperature": 0.3, "num_ctx": 8192, "num_predict": 3072}

@@ -14,7 +14,7 @@ from app.main import (
     extraction_service_dependency,
     settings_dependency,
 )
-from tests.conftest import FakeOllama, ollama_answer, ollama_embeddings, unit_vector
+from tests.conftest import model_router, FakeOllama, ollama_answer, ollama_embeddings, unit_vector
 from tests.documents import SERVICE_AGREEMENT_PAGES, docx, pdf
 from tests.test_contract_service import FIELDS, PASSAGES
 
@@ -86,17 +86,18 @@ def test_embeddings_report_model_version_and_dimensions(api) -> None:
 
 
 def test_contract_fields_are_extracted_with_the_requested_schema_version(api) -> None:
-    fake = FakeOllama(ollama_answer({"fields": [{"key": "EndDate", "value": "2026-12-31", "evidence": "31.12.2026 tarihinde sona erer",
-                                                 "passage": 0, "quality": "high"}], "clauses": []}))
+    fake = model_router([{"key": "LiabilityCap", "value": "unlimited", "evidence": "üst sınır olmaksızın sorumludur",
+                          "passage": 1, "quality": "high"}])
 
     response = api(fake).post("/v1/contracts/extract", json={"schemaVersion": "contract-fields-v1", "language": "tr",
                                                              "fields": FIELDS, "passages": PASSAGES})
 
     assert response.status_code == 200
     body = response.json()
-    assert (body["schemaVersion"], body["promptVersion"], body["truncated"]) == ("contract-fields-v1", "contract-extract-v1", False)
-    assert body["fields"] == [{"key": "EndDate", "value": "2026-12-31", "evidence": "31.12.2026 tarihinde sona erer",
-                               "pageNumber": 1, "chunkIndex": 0, "quality": "high"}]
+    assert (body["schemaVersion"], body["promptVersion"], body["truncated"]) == ("contract-fields-v1", "contract-extract-v3", False)
+    assert body["fields"][0] == {"key": "EndDate", "value": "2026-12-31", "evidence": "Sözleşme 01.01.2026 tarihinde başlar ve 31.12.2026 tarihinde sona erer.",
+                                 "pageNumber": 1, "chunkIndex": 0, "quality": "high"}
+    assert {field["key"] for field in body["fields"]} == {"EndDate", "NoticePeriodDays", "LiabilityCap"}
 
 
 def test_an_answer_reports_citations_and_evidence(api) -> None:

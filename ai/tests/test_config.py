@@ -20,9 +20,9 @@ def test_defaults_fit_a_cpu_only_server(monkeypatch: pytest.MonkeyPatch) -> None
 
     settings = load_settings()
 
-    assert settings.model == "qwen3:4b-instruct-2507-q4_K_M"
+    assert settings.model == "qwen3:1.7b"
     assert settings.embedding_model == "qwen3-embedding:0.6b"
-    assert settings.think is None
+    assert settings.think is False
     assert settings.max_concurrency == 1
 
 

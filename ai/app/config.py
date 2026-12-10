@@ -12,8 +12,9 @@ import ipaddress
 import os
 from urllib.parse import urlparse
 
-# Non-thinking Qwen3 4B (Apache-2.0), Q4_K_M: ~2.5 GB, good Turkish and reliable JSON on CPU.
-DEFAULT_MODEL = "qwen3:4b-instruct-2507-q4_K_M"
+# Qwen3 1.7B (Apache-2.0), Q4_K_M: ~1.4 GB, about twice as fast as the 4B model on a CPU-only server. It is a hybrid
+# model, so thinking stays off by default. Better quality, slower: qwen3:4b-instruct-2507-q4_K_M.
+DEFAULT_MODEL = "qwen3:1.7b"
 # Qwen3 Embedding 0.6B (Apache-2.0): multilingual (Turkish included), 1024 dimensions, ~0.6 GB, fast enough on CPU.
 DEFAULT_EMBEDDING_MODEL = "qwen3-embedding:0.6b"
 LOCAL_HOST_NAMES = {"localhost", "ollama", "host.docker.internal"}
@@ -29,8 +30,8 @@ class Settings:
     timeout_seconds: float = 840
     connect_timeout_seconds: float = 5
     # Sent to Ollama only when set. Hybrid models (qwen3:1.7b, qwen3:4b) need false: "thinking" multiplies CPU
-    # time and breaks structured output. Instruct models have no thinking mode, so the default leaves it out.
-    think: bool | None = None
+    # time and breaks structured output. Instruct models have no thinking mode and ignore false.
+    think: bool | None = False
     num_ctx: int = 8192
     num_predict: int = 3072
     keep_alive: str = "30m"

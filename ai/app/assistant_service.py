@@ -68,11 +68,21 @@ class AssistantService:
         return ground_answer(answer, {item["label"] for item in sources})
 
 
+# East Asian scripts never belong in a Turkish or English answer; small Qwen models sometimes leak a character of them.
+FOREIGN_SCRIPT = re.compile(r"[\u1100-\u11ff\u2e80-\u2fdf\u3000-\u303f\u3040-\u30ff\u3100-\u31ff\u3400-\u4dbf"
+                            r"\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]+")
+
+
+def clean_text(text: str) -> str:
+    """The answer without characters of scripts the contracts are not written in."""
+    return re.sub(r"[ \t]{2,}", " ", FOREIGN_SCRIPT.sub("", text)).strip()
+
+
 def ground_answer(answer: AssistantAnswer, labels: set[str]) -> AssistantAnswer:
     """Keeps only citations of offered labels (listed or inline), drops unknown inline markers, and marks an answer
     that cites nothing as not supported by the documents."""
     cited = [*answer.citations, *CITATION.findall(answer.answer)]
     citations = list(dict.fromkeys(label for label in cited if label in labels))
-    text = CITATION.sub(lambda match: match.group(0) if match.group(1) in labels else "", answer.answer).strip()
+    text = clean_text(CITATION.sub(lambda match: match.group(0) if match.group(1) in labels else "", answer.answer))
     insufficient = answer.insufficient_evidence or not citations
-    return AssistantAnswer(answer=text or answer.answer, insufficient_evidence=insufficient, citations=citations)
+    return AssistantAnswer(answer=text or clean_text(answer.answer) or answer.answer, insufficient_evidence=insufficient, citations=citations)
