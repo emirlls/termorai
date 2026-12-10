@@ -5,6 +5,7 @@ public static class DatabaseConstants
     public const string ConnectionStringName = "Default";
     public const string SchemaName = "termorai";
     public const string MigrationHistoryTable = "__ef_migrations_history";
+    public const string MigrationHistorySchema = "public";
 
     /// <summary>Unbounded PostgreSQL text column, used for JSON documents and long free text.</summary>
     public const string TextColumnType = "text";

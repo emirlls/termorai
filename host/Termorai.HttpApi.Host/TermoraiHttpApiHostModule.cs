@@ -8,6 +8,7 @@ using Termorai.Constants;
 using Termorai.Emailing;
 using Termorai.EntityFrameworkCore;
 using Termorai.HealthChecks;
+using Termorai.MultiTenancy;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.DataProtection;
@@ -144,6 +145,12 @@ public class TermoraiHttpApiHostModule : AbpModule
 
         Configure<AbpClockOptions>(options => options.Kind = DateTimeKind.Utc);
         Configure<AbpMultiTenancyOptions>(options => options.IsEnabled = true);
+        // Signed-in users pick their workspace with the __tenant header, checked against their memberships.
+        Configure<AbpTenantResolveOptions>(options =>
+        {
+            var index = options.TenantResolvers.FindIndex(r => r is CurrentUserTenantResolveContributor);
+            options.TenantResolvers[index] = new WorkspaceMemberTenantResolveContributor();
+        });
         // Claims that can change during a session (e.g. a confirmed email, a new name) are read from the user, not
         // from the token issued at sign-in; the cache behind them is cleared whenever the user changes.
         Configure<AbpClaimsPrincipalFactoryOptions>(options => options.IsDynamicClaimsEnabled = true);
@@ -177,7 +184,10 @@ public class TermoraiHttpApiHostModule : AbpModule
 
         context.Services.Configure<AbpDbContextOptions>(options => options.UseNpgsql(npgsql =>
         {
-            npgsql.MigrationsHistoryTable(DatabaseConstants.MigrationHistoryTable);
+            // Pinned to "public": with the default search_path ("$user", public) and a database user named like the
+            // termorai schema, an unqualified history table moves into that schema once it exists and every
+            // restart would re-run the migrations.
+            npgsql.MigrationsHistoryTable(DatabaseConstants.MigrationHistoryTable, DatabaseConstants.MigrationHistorySchema);
             npgsql.UseVector();
         }));
     }

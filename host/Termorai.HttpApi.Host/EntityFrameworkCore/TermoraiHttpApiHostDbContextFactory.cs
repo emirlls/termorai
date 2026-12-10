@@ -22,7 +22,10 @@ public class TermoraiHttpApiHostDbContextFactory : IDesignTimeDbContextFactory<T
         var builder = new DbContextOptionsBuilder<TermoraiHttpApiHostDbContext>()
             .UseNpgsql(connectionString, npgsql =>
             {
-                npgsql.MigrationsHistoryTable(DatabaseConstants.MigrationHistoryTable);
+                // Pinned to "public": with the default search_path ("$user", public) and a database user named like the
+                // termorai schema, an unqualified history table moves into that schema once it exists and every
+                // restart would re-run the migrations.
+                npgsql.MigrationsHistoryTable(DatabaseConstants.MigrationHistoryTable, DatabaseConstants.MigrationHistorySchema);
                 npgsql.UseVector();
             });
 
