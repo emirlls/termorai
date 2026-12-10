@@ -89,8 +89,8 @@ services:
     restart: unless-stopped
     environment:
       LOCAL_LLM_BASE_URL: http://ollama:11434
-      LOCAL_LLM_MODEL: ${LOCAL_LLM_MODEL:-qwen3:4b-instruct-2507-q4_K_M}
-      LOCAL_LLM_THINK: ${LOCAL_LLM_THINK:-}
+      LOCAL_LLM_MODEL: ${LOCAL_LLM_MODEL:-qwen3:1.7b}
+      LOCAL_LLM_THINK: ${LOCAL_LLM_THINK:-false}
       LOCAL_LLM_TIMEOUT_SECONDS: "840"
       LOCAL_LLM_NUM_CTX: ${LOCAL_LLM_NUM_CTX:-8192}
       LOCAL_LLM_KEEP_ALIVE: 30m

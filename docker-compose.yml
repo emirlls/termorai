@@ -62,9 +62,9 @@ services:
       context: ./ai
     environment:
       LOCAL_LLM_BASE_URL: http://ollama:11434
-      LOCAL_LLM_MODEL: ${LOCAL_LLM_MODEL:-qwen3:4b-instruct-2507-q4_K_M}
+      LOCAL_LLM_MODEL: ${LOCAL_LLM_MODEL:-qwen3:1.7b}
       LOCAL_LLM_TIMEOUT_SECONDS: ${LOCAL_LLM_TIMEOUT_SECONDS:-840}
-      LOCAL_LLM_THINK: ${LOCAL_LLM_THINK:-}
+      LOCAL_LLM_THINK: ${LOCAL_LLM_THINK:-false}
       LOCAL_LLM_NUM_CTX: ${LOCAL_LLM_NUM_CTX:-8192}
       LOCAL_LLM_NUM_PREDICT: ${LOCAL_LLM_NUM_PREDICT:-3072}
       LOCAL_LLM_KEEP_ALIVE: ${LOCAL_LLM_KEEP_ALIVE:-30m}
@@ -112,7 +112,7 @@ services:
     image: ${OLLAMA_IMAGE:-ollama/ollama:0.40.21}
     environment:
       OLLAMA_HOST: http://ollama:11434
-      LOCAL_LLM_MODEL: ${LOCAL_LLM_MODEL:-qwen3:4b-instruct-2507-q4_K_M}
+      LOCAL_LLM_MODEL: ${LOCAL_LLM_MODEL:-qwen3:1.7b}
       LOCAL_EMBEDDING_MODEL: ${LOCAL_EMBEDDING_MODEL:-qwen3-embedding:0.6b}
     entrypoint: ["/bin/sh", "-c", "ollama pull \"$$LOCAL_LLM_MODEL\" && ollama pull \"$$LOCAL_EMBEDDING_MODEL\""]
     depends_on:

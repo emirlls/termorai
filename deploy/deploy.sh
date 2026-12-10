@@ -88,7 +88,7 @@ fi
 model="$(grep '^LOCAL_LLM_MODEL=' "$app/.env" | cut -d= -f2-)"
 embedding_model="$(grep '^LOCAL_EMBEDDING_MODEL=' "$app/.env" | cut -d= -f2-)"
 docker compose -f "$app/compose.yml" --env-file "$app/.env" up -d --wait --wait-timeout 300 ollama < /dev/null
-docker compose -f "$app/compose.yml" --env-file "$app/.env" exec -T ollama ollama pull "${model:-qwen3:4b-instruct-2507-q4_K_M}" < /dev/null
+docker compose -f "$app/compose.yml" --env-file "$app/.env" exec -T ollama ollama pull "${model:-qwen3:1.7b}" < /dev/null
 docker compose -f "$app/compose.yml" --env-file "$app/.env" exec -T ollama ollama pull "${embedding_model:-qwen3-embedding:0.6b}" < /dev/null
 
 previous="$(grep '^API_TAG=' "$app/.env" | cut -d= -f2-)"

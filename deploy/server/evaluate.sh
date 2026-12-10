@@ -60,7 +60,7 @@ exec docker run --rm \
   --user "$AI_UID:$AI_UID" \
   --memory 512m \
   -e LOCAL_LLM_BASE_URL=http://ollama:11434 \
-  -e LOCAL_LLM_MODEL="${model:-qwen3:4b-instruct-2507-q4_K_M}" \
+  -e LOCAL_LLM_MODEL="${model:-qwen3:1.7b}" \
   -e LOCAL_EMBEDDING_MODEL="${embedding_model:-qwen3-embedding:0.6b}" \
   -e LOCAL_LLM_NUM_THREAD="${threads:-4}" \
   -v "$src:/work:ro" \
