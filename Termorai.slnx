@@ -1,0 +1,18 @@
+<Solution>
+  <Folder Name="/host/">
+    <Project Path="host/Termorai.HttpApi.Host/Termorai.HttpApi.Host.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Termorai.Domain.Shared/Termorai.Domain.Shared.csproj" />
+    <Project Path="src/Termorai.Domain/Termorai.Domain.csproj" />
+    <Project Path="src/Termorai.Application.Contracts/Termorai.Application.Contracts.csproj" />
+    <Project Path="src/Termorai.Application/Termorai.Application.csproj" />
+    <Project Path="src/Termorai.EntityFrameworkCore/Termorai.EntityFrameworkCore.csproj" />
+    <Project Path="src/Termorai.HttpApi/Termorai.HttpApi.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="test/Termorai.Domain.Tests/Termorai.Domain.Tests.csproj" />
+    <Project Path="test/Termorai.Application.Tests/Termorai.Application.Tests.csproj" />
+    <Project Path="test/Termorai.TestBase/Termorai.TestBase.csproj" />
+  </Folder>
+</Solution>

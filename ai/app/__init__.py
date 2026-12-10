@@ -1,0 +1,1 @@
+"""Termorai local AI service."""
