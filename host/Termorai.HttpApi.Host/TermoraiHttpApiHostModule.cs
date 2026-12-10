@@ -146,11 +146,7 @@ public class TermoraiHttpApiHostModule : AbpModule
         Configure<AbpClockOptions>(options => options.Kind = DateTimeKind.Utc);
         Configure<AbpMultiTenancyOptions>(options => options.IsEnabled = true);
         // Signed-in users pick their workspace with the __tenant header, checked against their memberships.
-        Configure<AbpTenantResolveOptions>(options =>
-        {
-            var index = options.TenantResolvers.FindIndex(r => r is CurrentUserTenantResolveContributor);
-            options.TenantResolvers[index] = new WorkspaceMemberTenantResolveContributor();
-        });
+        Configure<AbpTenantResolveOptions>(WorkspaceMemberTenantResolveContributor.ReplaceCurrentUserContributor);
         // Claims that can change during a session (e.g. a confirmed email, a new name) are read from the user, not
         // from the token issued at sign-in; the cache behind them is cleared whenever the user changes.
         Configure<AbpClaimsPrincipalFactoryOptions>(options => options.IsDynamicClaimsEnabled = true);

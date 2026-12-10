@@ -25,6 +25,18 @@ public class WorkspaceMemberTenantResolveContributor : TenantResolveContributorB
 
     public override string Name => ContributorName;
 
+    /// <summary>Puts this contributor in the place of ABP's <see cref="CurrentUserTenantResolveContributor"/>.</summary>
+    public static void ReplaceCurrentUserContributor(AbpTenantResolveOptions options)
+    {
+        var index = options.TenantResolvers.FindIndex(r => r is CurrentUserTenantResolveContributor);
+        if (index < 0)
+        {
+            throw new InvalidOperationException("ABP's current user tenant resolver was not found; the workspace resolver cannot replace it.");
+        }
+
+        options.TenantResolvers[index] = new WorkspaceMemberTenantResolveContributor();
+    }
+
     public override async Task ResolveAsync(ITenantResolveContext context)
     {
         var currentUser = context.ServiceProvider.GetRequiredService<ICurrentUser>();

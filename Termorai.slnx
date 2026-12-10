@@ -13,6 +13,7 @@
   <Folder Name="/test/">
     <Project Path="test/Termorai.Domain.Tests/Termorai.Domain.Tests.csproj" />
     <Project Path="test/Termorai.Application.Tests/Termorai.Application.Tests.csproj" />
+    <Project Path="test/Termorai.HttpApi.Host.Tests/Termorai.HttpApi.Host.Tests.csproj" />
     <Project Path="test/Termorai.TestBase/Termorai.TestBase.csproj" />
   </Folder>
 </Solution>
