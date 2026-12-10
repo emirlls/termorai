@@ -213,3 +213,19 @@ async def test_a_title_quoted_from_the_heading_is_kept_and_a_misread_date_is_rep
 
     assert [(f.key, f.value) for f in found] == [("ContractTitle", "MUTUAL NON-DISCLOSURE AGREEMENT"), ("EffectiveDate", "2026-02-02")]
     assert "KVKK" not in fake.requests[0]["messages"][1]["content"]
+
+
+async def test_a_confidentiality_sentence_only_fills_a_gap_left_by_the_model(make_client) -> None:
+    passages = [{"index": 0, "pageNumber": 1, "sectionHeading": "8. Gizlilik",
+                 "text": "Taraflar ticari bilgileri gizli tutar. Bu yükümlülük sona ermeden itibaren üç yıl sürer."}]
+    fields = [{"key": "Confidentiality", "type": "Text", "description": "Confidentiality."}]
+    answer = {"key": "Confidentiality", "value": "üç yıl", "evidence": "üç yıl sürer", "passage": 0, "quality": "high"}
+
+    with_model = await ContractExtractionService(make_client(model_router([answer])), 12_000).extract(
+        request(fields=fields, passages=passages))
+    without_model = await ContractExtractionService(make_client(model_router()), 12_000).extract(
+        request(fields=fields, passages=passages))
+
+    assert [field.value for field in with_model[0]] == ["üç yıl"]
+    assert [field.value for field in without_model[0]] == ["Taraflar ticari bilgileri gizli tutar."]
+

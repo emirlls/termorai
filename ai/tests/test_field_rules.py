@@ -101,7 +101,7 @@ def test_a_date_must_agree_with_its_quote() -> None:
     assert date_in_evidence("2026-02-02", "made on 2 February 2026")
     assert not date_in_evidence("2026-02-01", "made on 2 February 2026")
     assert date_in_evidence("2026-01-05", "05.01.2026 tarihinde imzalanmıştır")
-    assert date_in_evidence("2026-01-05", "imza tarihinde")  # no year quoted: not checked
+    assert not date_in_evidence("2028-03-15", "otuz altı (36) ay devam eder")  # computed, not written
 
 
 def test_parties_are_read_with_their_roles() -> None:
@@ -169,3 +169,106 @@ def test_data_protection_and_assignment_sentences_are_quoted() -> None:
     assert found["Assignment"].startswith("Yüklenici, sözleşmeden doğan alacaklarını")
     assert "DataProtection" not in en_values("Taraflar ticari bilgileri gizli tutar.")
     assert "Assignment" not in en_values("Each party shall designate a project manager.")
+
+
+FULL = EN | {"Parties", "Penalties", "TerminationTerms", "LiabilityCap", "Indemnity", "IntellectualProperty",
+             "GoverningLaw", "DisputeResolution", "RenewalTerms"}
+
+
+def full(*texts: str) -> dict[str, str]:
+    return {key: found.value for key, found in rule_fields(list(enumerate(texts)), FULL, 200).items()}
+
+
+def values_with(texts: list[str], headings: list[str | None]) -> dict[str, str]:
+    found = rule_fields(list(enumerate(texts)), FULL, 200, headings=dict(enumerate(headings)))
+    return {key: value.value for key, value in found.items()}
+
+
+def test_turkish_month_names_and_written_numbers_are_read() -> None:
+    found = full("Sözleşme 3 Şubat 2027 tarihinde imzalanmış olup imza tarihinde yürürlüğe girer.",
+                   "Süre 1 MART 2027 tarihinde başlar.",
+                   "Taraflardan biri dört (4) ay önceden yazılı bildirimde bulunarak sözleşmeyi feshedebilir.",
+                   "Distribütör faturaları kırk beş (45) gün içinde öder.")
+    assert (found["EffectiveDate"], found["StartDate"], found["NoticePeriodDays"], found["PaymentDays"]) == (
+        "2027-02-03", "2027-03-01", "120", "45")
+    assert full("Kiracı en az on beş gün önce bildirimde bulunmalıdır.")["NoticePeriodDays"] == "15"
+
+
+def test_signing_and_end_dates_in_longer_sentences() -> None:
+    found = full("Sözleşme 31.12.2027 tarihinde başkaca bir bildirime gerek olmaksızın sona erer.",
+                   "İşbu sözleşme 10.01.2027 tarihinde iki nüsha olarak düzenlenip imza altına alınmıştır.")
+    assert (found["EndDate"], found["EffectiveDate"]) == ("2027-12-31", "2027-01-10")
+    assert full("Sözleşme 30 Haziran 2028 tarihine kadar yürürlükte kalır.")["EndDate"] == "2028-06-30"
+    assert full("This Agreement is made on 4th May 2027 between the parties.")["EffectiveDate"] == "2027-05-04"
+
+
+def test_notice_by_notary_and_deemed_renewal() -> None:
+    found = full("Taraflardan biri bitiş tarihinden en geç altmış (60) gün önce noter aracılığıyla ihtarname "
+                   "göndermediği takdirde sözleşme bir yıl için kendiliğinden yenilenir.")
+    assert (found["NoticePeriodDays"], found["AutoRenewal"]) == ("60", "true")
+    assert full("Bildirim yapılmazsa sözleşme bir yıl uzamış sayılır.")["AutoRenewal"] == "true"
+    english = full("This Agreement will renew for successive one-year terms unless either party notifies the other "
+                     "at least sixty (60) days before the end of the term.")
+    assert (english["AutoRenewal"], english["NoticePeriodDays"]) == ("true", "60")
+
+
+def test_a_notice_about_prices_is_not_the_notice_period() -> None:
+    assert "NoticePeriodDays" not in full("Satıcı fiyat listesini otuz (30) gün önceden yazılı bildirimle günceller.")
+    assert "NoticePeriodDays" not in full("Provider may increase the fees by giving notice at least 30 days before renewal.")
+
+
+def test_parties_introduced_side_by_side() -> None:
+    found = full("1.1. Bir tarafta Atatürk Cad. No: 5 Konak/İzmir adresinde mukim Örnek Yazılım Anonim Şirketi "
+                   "(bundan böyle kısaca “Satıcı” olarak anılacaktır), diğer tarafta 1203. Sokak No: 7 adresinde mukim "
+                   "Deneme Gıda Ltd. Şti. (bundan böyle kısaca “Alıcı” olarak anılacaktır) arasında akdedilmiştir.")
+    assert found["Parties"] == "Örnek Yazılım Anonim Şirketi (Satıcı); Deneme Gıda Ltd. Şti. (Alıcı)"
+
+
+def test_a_passing_mention_of_transfer_or_personal_data_is_not_the_clause() -> None:
+    assert "Assignment" not in full("Alıcıya münhasır olmayan ve devredilemez bir kullanım hakkı tanınır.")
+    assert "Assignment" not in full("Customer may assign each user license to a named employee.")
+    assert "DataProtection" not in full('"Customer Personal Data" means personal data in Customer Data.')
+    found = values_with(["Lisans Alan, Lisans Veren'in onayı olmadan sözleşmeyi devredemez.",
+                         "Satıcı, alacaklarını yazılı onay olmadan temlik edemez."], ["Lisans", "Devir"])
+    assert found["Assignment"].startswith("Satıcı, alacaklarını")  # the section about assignment wins
+
+
+def test_clause_sentences_are_quoted_without_their_number() -> None:
+    found = full("10.1. Satıcının toplam sorumluluğu, son on iki ayda ödenen bedellerle sınırlıdır.",
+                   "7.2. Hizmet seviyesinin sağlanamaması halinde Satıcı aylık bedelin %5'i oranında cezai şart öder.",
+                   "11.1. Taraflardan biri ihlalin otuz gün içinde giderilmemesi halinde sözleşmeyi feshedebilir.",
+                   "5.1. Yazılım üzerindeki fikri mülkiyet hakları Satıcı'ya aittir.",
+                   "8. Satıcı, üçüncü kişilerin taleplerinden doğan zararları tazmin eder.",
+                   "12. Bu sözleşmede hüküm bulunmayan hallerde Türk Borçlar Kanunu hükümleri uygulanır.",
+                   "13. Uyuşmazlıklar İstanbul Tahkim Merkezi kurallarına göre çözülür.")
+    assert found["LiabilityCap"].startswith("Satıcının toplam sorumluluğu")
+    assert found["Penalties"].startswith("Hizmet seviyesinin")
+    assert found["TerminationTerms"].startswith("Taraflardan biri")
+    assert found["IntellectualProperty"].startswith("Yazılım üzerindeki")
+    assert found["Indemnity"].startswith("Satıcı, üçüncü kişilerin")
+    assert "Borçlar Kanunu" in found["GoverningLaw"]
+    assert "Tahkim" in found["DisputeResolution"]
+    assert full("Danışmanın sorumluluğu son altı ayda ödenen ücretlerin toplamını aşamaz.")["LiabilityCap"]
+
+
+def test_a_cezai_sart_wins_over_a_late_payment_penalty() -> None:
+    found = full("Geciken ödemeler için günlük binde üç gecikme cezası uygulanır.",
+                   "Gizlilik ihlalinde 100.000 TL cezai şart ödenir.")
+    assert found["Penalties"].startswith("Gizlilik ihlalinde")
+
+
+def test_parties_listed_as_labels_or_lines() -> None:
+    labelled = full("Kiraya Veren: Ayşe Yılmaz (T.C. Kimlik No: 1***) Kiracı: Mavi Kafe Limited Şirketi "
+                    "Kiralananın Adresi: Konak/İzmir")
+    assert labelled["Parties"] == "Ayşe Yılmaz (Kiraya Veren); Mavi Kafe Limited Şirketi (Kiracı)"
+    with_address = full("Hizmet Alan: Örnek Lojistik A.Ş., Tuzla/İstanbul.\nDanışman: Deneme Danışmanlık Ltd. Şti., Ankara.")
+    assert with_address["Parties"] == "Örnek Lojistik A.Ş. (Hizmet Alan); Deneme Danışmanlık Ltd. Şti. (Danışman)"
+    lines = full("1.1. ÖRNEK KOZMETİK A.Ş., Kayseri (“Üretici”).\n1.2. DENEME DAĞITIM LTD. ŞTİ., İzmir (“Distribütör”).")
+    assert lines["Parties"] == "ÖRNEK KOZMETİK A.Ş. (Üretici); DENEME DAĞITIM LTD. ŞTİ. (Distribütör)"
+
+
+def test_a_pdf_line_break_inside_a_name_does_not_end_the_sentence() -> None:
+    found = full("İşbu Sözleşme, Örnek Enerji Sanayi ve Ticaret A.Ş. (“Örnek”) ile 1203.\nCadde No: 9 adresinde yerleşik "
+                 "Deneme Mühendislik Ltd. Şti.\n(“Deneme”) arasında imzalanmıştır.")
+    assert found["Parties"] == "Örnek Enerji Sanayi ve Ticaret A.Ş. (Örnek); Deneme Mühendislik Ltd. Şti. (Deneme)"
+

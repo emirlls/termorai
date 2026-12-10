@@ -3,7 +3,7 @@ and every stored result names the prompt that made it. Update the pin and the ve
 
 from evaluation import prompts
 
-PINNED = {'contract-extract-v3': '37c6cda009578fb9', 'contract-answer-v1': '753251fc6cd00269', 'contract-passage-v1': 'ef9e5573ad4db289'}
+PINNED = {'contract-extract-v4': '0a89d6133f10b75e', 'contract-answer-v1': '753251fc6cd00269', 'contract-passage-v1': 'ef9e5573ad4db289'}
 
 
 def test_every_prompt_change_comes_with_a_new_version() -> None:
