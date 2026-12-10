@@ -1,0 +1,32 @@
+.idea/
+.dotnet-cli/
+.nuget/
+**/bin/
+**/obj/
+**/node_modules/
+**/.next/
+**/__pycache__/
+**/.venv/
+**/*.pyc
+.env
+.env.*
+!.env.example
+Logs/
+
+## User-specific IDE files
+*.DotSettings.user
+*.suo
+*.user
+
+## Secrets & certificates (never commit real credentials)
+**/appsettings.secrets.json
+*.pfx
+
+# Archives may hold server secrets (database dumps, certificates); keep them out of git.
+*.tar.gz
+*.tgz
+termorai-secrets*
+*.egg-info/
+
+# Evaluation reports are generated per run; keep a chosen baseline elsewhere or add it explicitly.
+ai/eval/reports/

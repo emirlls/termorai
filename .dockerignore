@@ -1,0 +1,22 @@
+**/bin/
+**/obj/
+**/Logs/
+**/*.user
+.git/
+.idea/
+.vs/
+.vscode/
+**/appsettings.secrets.json
+**/__pycache__/
+**/.venv/
+ai/
+test/
+deploy/
+docs/
+# Secrets must never end up in an image layer.
+**/*.pfx
+**/*.key
+**/.env
+**/.env.*
+.dockerignore
+docker-compose.yml

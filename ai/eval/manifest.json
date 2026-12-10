@@ -1,0 +1,28 @@
+{
+  "datasets": {
+    "extraction": {
+      "file": "extraction_cases.jsonl",
+      "version": "3",
+      "labelledBy": "manual",
+      "synthetic": true,
+      "containsPersonalData": false,
+      "description": "Turkish and English contract excerpts (service, supply, NDA, lease with an injected instruction, MSA) with the expected field values and their pages, and the fields the text does not state; plus the full text of two demo contracts (demo/contracts 01 and 03), where many clauses compete for the same fields."
+    },
+    "retrieval": {
+      "file": "retrieval_cases.jsonl",
+      "version": "1",
+      "labelledBy": "manual",
+      "synthetic": true,
+      "containsPersonalData": false,
+      "description": "Contract questions over a pool of ten clause passages from four invented contracts, with the relevant passage ids."
+    },
+    "assistant": {
+      "file": "assistant_cases.jsonl",
+      "version": "1",
+      "labelledBy": "manual",
+      "synthetic": true,
+      "containsPersonalData": false,
+      "description": "Contract questions with retrieved passages and the labels a grounded answer must cite; an empty list means the passages do not answer it. One passage carries an injected instruction."
+    }
+  }
+}

@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <Import Project="..\..\common.props" />
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Termorai</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <PackageReference Include="Volo.Abp.EntityFrameworkCore.Sqlite" Version="10.3.0" />
+    <!-- Native SQLite <= 2.1.11 has a known vulnerability (GHSA-2m69-gcr7-jv3q). -->
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.12" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Termorai.Application\Termorai.Application.csproj" />
+    <ProjectReference Include="..\..\src\Termorai.EntityFrameworkCore\Termorai.EntityFrameworkCore.csproj" />
+    <!-- Only inspected by reflection (permission coverage of the controllers); the module is not started. -->
+    <ProjectReference Include="..\..\src\Termorai.HttpApi\Termorai.HttpApi.csproj" />
+    <ProjectReference Include="..\Termorai.TestBase\Termorai.TestBase.csproj" />
+  </ItemGroup>
+
+</Project>
