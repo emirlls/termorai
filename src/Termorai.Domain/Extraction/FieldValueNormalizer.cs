@@ -12,6 +12,12 @@ namespace Termorai.Extraction;
 /// </summary>
 public static class FieldValueNormalizer
 {
+    /// <summary>
+    /// ISO dates, and the day-first dates Turkish contracts are written in (31.12.2026, 31/12/2026), which small models
+    /// often copy as they stand. Month-first and two-digit years are never accepted: they would be guesses.
+    /// </summary>
+    private static readonly string[] DateFormats = ["yyyy-MM-dd", "d.M.yyyy", "d/M/yyyy"];
+
     public static bool TryNormalize(FieldValueType type, string? value, out string? normalized)
     {
         normalized = null;
@@ -23,7 +29,7 @@ public static class FieldValueNormalizer
 
         normalized = type switch
         {
-            FieldValueType.Date => DateOnly.TryParseExact(trimmed, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+            FieldValueType.Date => DateOnly.TryParseExact(trimmed, DateFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
                 ? date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
                 : null,
             FieldValueType.Number or FieldValueType.Money =>
