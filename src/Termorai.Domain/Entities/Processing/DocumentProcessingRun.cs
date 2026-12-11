@@ -202,6 +202,7 @@ public class DocumentProcessingRun : CreationAuditedAggregateRoot<Guid>, IMultiT
         {
             ProcessingRunStatus.Failed => Stage,
             ProcessingRunStatus.CompletedWithWarnings when Warnings.Contains(ProcessingConstants.Warnings.FieldExtractionFailed)
+                                                             || Warnings.Contains(ProcessingConstants.Warnings.ObligationSuggestionsFailed)
                 => ProcessingStage.FieldExtraction,
             ProcessingRunStatus.CompletedWithWarnings when Warnings.Contains(ProcessingConstants.Warnings.RiskEvaluationFailed)
                 => ProcessingStage.RiskEvaluation,
@@ -209,7 +210,8 @@ public class DocumentProcessingRun : CreationAuditedAggregateRoot<Guid>, IMultiT
         };
 
         SetWarnings(Warnings.Where(w => w is not ProcessingConstants.Warnings.FieldExtractionFailed
-            and not ProcessingConstants.Warnings.RiskEvaluationFailed));
+            and not ProcessingConstants.Warnings.RiskEvaluationFailed
+            and not ProcessingConstants.Warnings.ObligationSuggestionsFailed));
         Stage = restartStage;
         Status = ProcessingRunStatus.Pending;
         AttemptCount = 0;

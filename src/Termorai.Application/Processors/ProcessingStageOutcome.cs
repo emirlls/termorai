@@ -13,5 +13,8 @@ public sealed record ProcessingStageOutcome(
 {
     public bool Succeeded => Failure is null;
 
+    /// <summary>AI obligation suggestions the stored field extraction left waiting for review.</summary>
+    public int SuggestionsWaiting { get; set; }
+
     public static ProcessingStageOutcome Failed(AiServiceFailure failure) => new(failure);
 }

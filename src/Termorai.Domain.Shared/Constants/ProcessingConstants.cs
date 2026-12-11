@@ -27,5 +27,8 @@ public static class ProcessingConstants
         public const string FieldExtractionFailed = "FieldExtractionFailed";
         public const string RiskEvaluationFailed = "RiskEvaluationFailed";
         public const string TextTruncated = "TextTruncated";
+
+        /// <summary>Fields and clauses were read but the obligation suggestions failed; extraction can be retried.</summary>
+        public const string ObligationSuggestionsFailed = "ObligationSuggestionsFailed";
     }
 }

@@ -64,6 +64,7 @@ public class TermoraiEntityFrameworkCoreModule : AbpModule
             options.AddRepository<Obligation, EfCoreObligationRepository>();
             options.AddRepository<Department, EfCoreDepartmentRepository>();
             options.AddRepository<ObligationEvidence, EfCoreObligationEvidenceRepository>();
+            options.AddRepository<ObligationProposal, EfCoreObligationProposalRepository>();
             options.AddRepository<Holiday, EfCoreHolidayRepository>();
         });
     }

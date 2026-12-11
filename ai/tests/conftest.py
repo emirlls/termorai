@@ -55,12 +55,16 @@ def make_client(settings: Settings):
     return factory
 
 
-def model_router(fields: list[dict] | None = None, clauses: list[dict] | None = None, calls: int = 12) -> FakeOllama:
+def model_router(
+    fields: list[dict] | None = None, clauses: list[dict] | None = None, calls: int = 12, obligations: list[dict] | None = None
+) -> FakeOllama:
     """A fake extraction model: every field call answers ``fields`` (a model may also name fields it was not asked
     for), every clause call answers ``clauses``. Requests are recorded in order like FakeOllama's."""
 
     def handle(request: httpx.Request) -> httpx.Response:
         system = json.loads(request.content)["messages"][0]["content"]
+        if '{"obligations"' in system:
+            return ollama_answer({"obligations": obligations or []})
         if "clauseType" in system:
             return ollama_answer({"clauses": clauses or []})
         return ollama_answer({"fields": fields or []})

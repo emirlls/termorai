@@ -94,10 +94,11 @@ def test_contract_fields_are_extracted_with_the_requested_schema_version(api) ->
 
     assert response.status_code == 200
     body = response.json()
-    assert (body["schemaVersion"], body["promptVersion"], body["truncated"]) == ("contract-fields-v1", "contract-extract-v4", False)
+    assert (body["schemaVersion"], body["promptVersion"], body["truncated"]) == ("contract-fields-v1", "contract-extract-v5", False)
     assert body["fields"][0] == {"key": "EndDate", "value": "2026-12-31", "evidence": "Sözleşme 01.01.2026 tarihinde başlar ve 31.12.2026 tarihinde sona erer.",
                                  "pageNumber": 1, "chunkIndex": 0, "quality": "high"}
     assert {field["key"] for field in body["fields"]} == {"EndDate", "NoticePeriodDays", "LiabilityCap"}
+    assert (body["obligations"], body["obligationsFailed"]) == ([], False)
 
 
 def test_an_answer_reports_citations_and_evidence(api) -> None:

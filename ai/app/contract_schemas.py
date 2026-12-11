@@ -13,6 +13,13 @@ EVIDENCE_MAX_LENGTH = 200
 MODEL_EVIDENCE_MAX_LENGTH = 120
 EXCERPT_MAX_LENGTH = 300
 MAX_CLAUSES = 15
+MAX_OBLIGATIONS = 12
+OBLIGATION_TITLE_MAX_LENGTH = 120
+# A quote long enough to hold the whole duty with its deadline ("... within 10 business days after delivery").
+OBLIGATION_EVIDENCE_MAX_LENGTH = 300
+MODEL_OBLIGATION_EVIDENCE_MAX_LENGTH = 200
+PARTY_MAX_LENGTH = 80
+RULE_TEXT_MAX_LENGTH = 200
 
 Quality = Literal["low", "medium", "high"]
 ClauseType = Literal[
@@ -20,6 +27,17 @@ ClauseType = Literal[
     "Confidentiality", "DataProtection", "IntellectualProperty", "GoverningLaw", "Assignment", "ForceMajeure",
     "DisputeResolution", "Other",
 ]
+
+ObligationCategory = Literal[
+    "Renewal", "Termination", "Pricing", "Payment", "Delivery", "Sla", "Reporting", "Maintenance", "Compliance",
+    "Penalties", "Confidentiality", "Insurance", "Audit", "Other",
+]
+Recurrence = Literal["None", "Monthly", "Quarterly", "Yearly"]
+Anchor = Literal["FixedDate", "StartDate", "EffectiveDate", "EndDate", "Event"]
+OffsetUnit = Literal["Days", "BusinessDays", "Months"]
+# What a reviewer should check: no date in the clause, a date counted from an event whose date is unknown, a
+# deadline in hours (tracked by date only), a quote that matched loosely, no clear party.
+Ambiguity = Literal["NoDate", "UnresolvedReference", "HoursDeadline", "LooseQuote", "PartyUnclear"]
 
 
 class FieldSpec(ApiModel):
@@ -73,6 +91,21 @@ class ModelClause(ApiModel):
     quality: Quality | None = None
 
 
+class ModelObligation(ApiModel):
+    """A duty as the model names it: its category, a short title, who must do it and a verbatim quote."""
+
+    category: ObligationCategory
+    title: limited_text(OBLIGATION_TITLE_MAX_LENGTH)
+    party: limited_text(PARTY_MAX_LENGTH) | None = None
+    evidence: limited_text(MODEL_OBLIGATION_EVIDENCE_MAX_LENGTH)
+    passage: int
+    quality: Quality | None = None
+
+
+class ModelObligationList(ApiModel):
+    obligations: limited_list(ModelObligation, MAX_OBLIGATIONS) = Field(default_factory=list)
+
+
 class ModelFieldList(ApiModel):
     fields: limited_list(ModelField, MAX_FIELDS) = Field(default_factory=list)
 
@@ -99,6 +132,28 @@ class ExtractedClause(ApiModel):
     quality: Quality
 
 
+class ExtractedObligation(ApiModel):
+    """A suggested obligation tied to the contract's words. Never an obligation by itself: a person approves it."""
+
+    category: ObligationCategory
+    title: str
+    obligated_party: str | None
+    evidence: str
+    heading: str | None
+    clause_number: str | None
+    page_number: int | None
+    chunk_index: int
+    quality: Quality
+    recurrence: Recurrence
+    anchor: Anchor | None
+    offset_value: int | None
+    offset_unit: OffsetUnit | None
+    fixed_date: str | None
+    reference_event: str | None
+    rule_text: str | None
+    ambiguities: list[Ambiguity]
+
+
 class ContractExtractionResponse(ApiModel):
     model: str
     prompt_version: str
@@ -107,3 +162,6 @@ class ContractExtractionResponse(ApiModel):
     truncated: bool
     fields: list[ExtractedField]
     clauses: list[ExtractedClause]
+    obligations: list[ExtractedObligation] = Field(default_factory=list)
+    # The obligation step failed (the model answered twice with invalid JSON); fields and clauses are still valid.
+    obligations_failed: bool = False

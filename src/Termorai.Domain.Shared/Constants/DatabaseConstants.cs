@@ -41,6 +41,7 @@ public static class DatabaseConstants
         public const string ObligationAssignees = "obligation_assignees";
         public const string ObligationEvidence = "obligation_evidence";
         public const string Holidays = "holidays";
+        public const string ObligationProposals = "obligation_proposals";
     }
 
     /// <summary>pgvector: the extension, the column type and the approximate nearest-neighbour index of embeddings.</summary>

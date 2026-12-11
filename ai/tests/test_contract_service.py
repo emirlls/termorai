@@ -26,7 +26,8 @@ def request(**overrides) -> ContractExtractionRequest:
 
 
 def field_calls(fake: FakeOllama) -> list[dict]:
-    return [body for body in fake.requests if "clauseType" not in body["messages"][0]["content"]]
+    return [body for body in fake.requests
+            if "clauseType" not in body["messages"][0]["content"] and '{"obligations"' not in body["messages"][0]["content"]]
 
 
 async def test_patterns_read_formulaic_fields_and_the_model_only_gets_the_rest(make_client) -> None:
@@ -229,3 +230,48 @@ async def test_a_confidentiality_sentence_only_fills_a_gap_left_by_the_model(mak
     assert [field.value for field in with_model[0]] == ["üç yıl"]
     assert [field.value for field in without_model[0]] == ["Taraflar ticari bilgileri gizli tutar."]
 
+
+
+DUTIES = [
+    {"index": 0, "pageNumber": 3, "sectionHeading": "7. Raporlama",
+     "text": "7.2 Sağlayıcı, her takvim ayını takip eden ayın ilk beş iş günü içerisinde performans raporunu Müşteriye gönderecektir."},
+    {"index": 1, "pageNumber": 4, "sectionHeading": "9. Teslimat",
+     "text": "Müşteri, teslimattan sonra 15 gün içinde itirazını bildirir. Taraflar iyi niyetle çalışır."},
+]
+
+
+async def test_suggested_obligations_are_grounded_and_dated_from_the_contract(make_client) -> None:
+    fake = model_router(obligations=[
+        {"category": "Reporting", "title": "Aylık performans raporunu gönder", "party": "Sağlayıcı",
+         "evidence": "her takvim ayını takip eden ayın ilk beş iş günü içerisinde performans raporunu Müşteriye gönderecektir",
+         "passage": 0, "quality": "high"},
+        {"category": "Delivery", "title": "Teslimata itiraz et", "party": "Alıcı",
+         "evidence": "Müşteri teslimattan sonra 15 gün içinde itirazını bildirir", "passage": 1, "quality": "high"},
+        {"category": "Payment", "title": "Avans öde", "party": "Müşteri",
+         "evidence": "Müşteri avansı peşin öder", "passage": 1, "quality": "high"},  # not in the contract
+        {"category": "Reporting", "title": "Rapor gönder", "party": "Sağlayıcı",
+         "evidence": "her takvim ayını takip eden ayın ilk beş iş günü içerisinde performans raporunu Müşteriye gönderecektir",
+         "passage": 0, "quality": "high"},  # the same duty twice
+    ])
+    service = ContractExtractionService(make_client(fake), 12_000)
+
+    obligations, truncated, failed = await service.extract_obligations(request(passages=DUTIES))
+
+    assert (truncated, failed) == (False, False)
+    assert [o.title for o in obligations] == ["Aylık performans raporunu gönder", "Teslimata itiraz et"]
+    report, objection = obligations
+    assert (report.category, report.obligated_party, report.clause_number, report.page_number, report.chunk_index) == (
+        "Reporting", "Sağlayıcı", "7.2", 3, 0)
+    assert (report.recurrence, report.rule_text, report.ambiguities, report.quality) == ("Monthly", "ayın ilk beş iş günü", [], "high")
+    # "Alıcı" is not named in the passage; the quote matched only loosely; the delivery date is unknown.
+    assert objection.obligated_party is None
+    assert (objection.anchor, objection.offset_value, objection.reference_event) == ("Event", 15, "teslimattan")
+    assert objection.ambiguities == ["UnresolvedReference", "PartyUnclear"]
+
+
+async def test_an_invalid_obligation_answer_does_not_fail_the_extraction(make_client) -> None:
+    from tests.conftest import FakeOllama, ollama_answer
+    fake = FakeOllama(lambda _: ollama_answer({"obligations": "none"}), lambda _: ollama_answer({"wrong": 1}))
+    service = ContractExtractionService(make_client(fake), 12_000)
+
+    assert await service.extract_obligations(request(passages=DUTIES)) == ([], False, True)

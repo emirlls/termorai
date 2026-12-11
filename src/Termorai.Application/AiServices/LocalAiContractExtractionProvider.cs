@@ -69,8 +69,13 @@ public class LocalAiContractExtractionProvider : IContractExtractionProvider
                     c.Heading, c.Excerpt!, c.PageNumber, c.ChunkIndex, ParseQuality(c.Quality) ?? ExtractionQuality.Low))
                 .ToList();
 
-            return ContractExtractionOutcome.Success(
-                new ContractExtractionResult(answer.Model, answer.PromptVersion, answer.SchemaVersion!, answer.Truncated, fields, clauses));
+            var obligations = (answer.Obligations ?? [])
+                .Where(o => !string.IsNullOrWhiteSpace(o.Title) && !string.IsNullOrWhiteSpace(o.Evidence) && o.ChunkIndex is not null)
+                .Select(ToSuggestion)
+                .ToList();
+
+            return ContractExtractionOutcome.Success(new ContractExtractionResult(
+                answer.Model, answer.PromptVersion, answer.SchemaVersion!, answer.Truncated, fields, clauses, obligations, answer.ObligationsFailed));
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -86,6 +91,31 @@ public class LocalAiContractExtractionProvider : IContractExtractionProvider
         }
     }
 
+    private static ObligationSuggestionValue ToSuggestion(ObligationAnswer o) => new(
+        Parse(o.Category, ObligationCategory.Other),
+        o.Title!.Trim(),
+        o.ObligatedParty,
+        o.Evidence!.Trim(),
+        o.Heading,
+        o.ClauseNumber,
+        o.PageNumber,
+        o.ChunkIndex!.Value,
+        ParseQuality(o.Quality) ?? ExtractionQuality.Low,
+        Parse(o.Recurrence, ObligationRecurrence.None),
+        // "Event" is not an anchor of an obligation: its date is unknown until it happens and comes from a person.
+        Enum.TryParse<ObligationAnchor>(o.Anchor, ignoreCase: false, out var anchor) && Enum.IsDefined(anchor) ? anchor : null,
+        o.OffsetValue,
+        Enum.TryParse<ObligationOffsetUnit>(o.OffsetUnit, ignoreCase: false, out var unit) && Enum.IsDefined(unit) ? unit : null,
+        DateOnly.TryParseExact(o.FixedDate, "yyyy-MM-dd", out var date) ? date : null,
+        o.ReferenceEvent,
+        o.RuleText,
+        (o.Ambiguities ?? [])
+            .Select(name => Enum.TryParse<ProposalAmbiguity>(name, ignoreCase: false, out var flag) ? flag : ProposalAmbiguity.None)
+            .Aggregate(ProposalAmbiguity.None, (all, flag) => all | flag));
+
+    private static T Parse<T>(string? value, T fallback) where T : struct, Enum =>
+        Enum.TryParse<T>(value, ignoreCase: false, out var parsed) && Enum.IsDefined(parsed) ? parsed : fallback;
+
     private static ExtractionQuality? ParseQuality(string? value) =>
         Enum.TryParse<ExtractionQuality>(value, ignoreCase: true, out var quality) && Enum.IsDefined(quality) ? quality : null;
 
@@ -93,11 +123,32 @@ public class LocalAiContractExtractionProvider : IContractExtractionProvider
 
     private sealed record ClauseAnswer(string? ClauseType, string? Heading, string? Excerpt, int? PageNumber, int? ChunkIndex, string? Quality);
 
+    private sealed record ObligationAnswer(
+        string? Category,
+        string? Title,
+        string? ObligatedParty,
+        string? Evidence,
+        string? Heading,
+        string? ClauseNumber,
+        int? PageNumber,
+        int? ChunkIndex,
+        string? Quality,
+        string? Recurrence,
+        string? Anchor,
+        int? OffsetValue,
+        string? OffsetUnit,
+        string? FixedDate,
+        string? ReferenceEvent,
+        string? RuleText,
+        string[]? Ambiguities);
+
     private sealed record ExtractAnswer(
         string? Model,
         string? PromptVersion,
         string? SchemaVersion,
         bool Truncated,
         FieldAnswer[]? Fields,
-        ClauseAnswer[]? Clauses);
+        ClauseAnswer[]? Clauses,
+        ObligationAnswer[]? Obligations,
+        bool ObligationsFailed);
 }

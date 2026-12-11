@@ -20,5 +20,8 @@ public record ObligationCreateDto(
     BusinessDayRule BusinessDayRule,
     ObligationRecurrence Recurrence,
     int ReminderDaysBefore,
-    IReadOnlyList<Guid>? AssigneeUserIds
+    IReadOnlyList<Guid>? AssigneeUserIds,
+    ObligationCategory Category = ObligationCategory.Other,
+    ObligationPriority Priority = ObligationPriority.Medium,
+    ResponsibleParty ResponsibleParty = ResponsibleParty.Unknown
 );

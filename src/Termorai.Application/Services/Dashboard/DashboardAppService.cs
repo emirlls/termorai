@@ -12,6 +12,7 @@ using Termorai.Dtos.Obligations;
 using Termorai.Enums;
 using Termorai.Extraction;
 using Termorai.Models.Obligations;
+using Termorai.Permissions.Obligations;
 using Termorai.Profiles.Obligations;
 using Termorai.Permissions.Workspaces;
 using Termorai.Repositories.Documents;
@@ -37,6 +38,7 @@ public class DashboardAppService : TermoraiAppService, IDashboardAppService
     private readonly ObligationMapper _obligationMapper;
     private readonly ObligationAccessResolver _obligationAccessResolver;
     private readonly CollectionAccessResolver _collectionAccessResolver;
+    private readonly IObligationProposalRepository _proposalRepository;
 
     public DashboardAppService(
         IContractDocumentRepository contractDocumentRepository,
@@ -46,7 +48,8 @@ public class DashboardAppService : TermoraiAppService, IDashboardAppService
         IObligationRepository obligationRepository,
         ObligationMapper obligationMapper,
         ObligationAccessResolver obligationAccessResolver,
-        CollectionAccessResolver collectionAccessResolver
+        CollectionAccessResolver collectionAccessResolver,
+        IObligationProposalRepository proposalRepository
     )
     {
         _contractDocumentRepository = contractDocumentRepository;
@@ -57,6 +60,7 @@ public class DashboardAppService : TermoraiAppService, IDashboardAppService
         _obligationMapper = obligationMapper;
         _obligationAccessResolver = obligationAccessResolver;
         _collectionAccessResolver = collectionAccessResolver;
+        _proposalRepository = proposalRepository;
     }
 
     public async Task<DashboardDto> GetAsync(CancellationToken cancellationToken = default)
@@ -71,6 +75,10 @@ public class DashboardAppService : TermoraiAppService, IDashboardAppService
         var today = DateOnly.FromDateTime(Clock.Now);
         var visibility = await _obligationAccessResolver.GetVisibilityAsync(userId, cancellationToken);
         var overdue = await _obligationRepository.GetCountInScopeAsync(visibility, new ObligationFilter(OverdueBefore: today), cancellationToken);
+        // Only reviewers of suggestions see how many wait; for others the count would be a door they cannot open.
+        var suggestions = await _collectionAccessResolver.IsGrantedAsync(userId, ObligationPermissions.Review)
+            ? await _proposalRepository.GetCountInScopeAsync(scope, null, openOnly: true, null, cancellationToken)
+            : 0;
 
         return new DashboardDto(
             byStatus.Where(s => s.Key != DocumentStatus.Archived).Sum(s => s.Value),
@@ -79,7 +87,8 @@ public class DashboardAppService : TermoraiAppService, IDashboardAppService
             await GetUpcomingAsync(scope, cancellationToken),
             myTasks,
             overdue,
-            await GetUpcomingObligationsAsync(visibility, today, cancellationToken));
+            await GetUpcomingObligationsAsync(visibility, today, cancellationToken),
+            suggestions);
     }
 
     /// <summary>Open obligations due from today to <see cref="ObligationConstants.UpcomingDays"/> days ahead, soonest first.</summary>

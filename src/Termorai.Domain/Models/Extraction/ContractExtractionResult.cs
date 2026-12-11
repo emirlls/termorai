@@ -8,4 +8,6 @@ public sealed record ContractExtractionResult(
     string SchemaVersion,
     bool Truncated,
     IReadOnlyList<FieldExtractionValue> Fields,
-    IReadOnlyList<ClauseExtractionValue> Clauses);
+    IReadOnlyList<ClauseExtractionValue> Clauses,
+    IReadOnlyList<ObligationSuggestionValue>? Obligations = null,
+    bool ObligationsFailed = false);

@@ -132,6 +132,14 @@ public static class ExceptionCodes
         public const string EvidenceUnsupported = $"{CodePrefix}008";
     }
 
+    public static class ObligationProposal
+    {
+        private const string CodePrefix = $"{Prefix}ObligationProposal:";
+        public const string NotFound = $"{CodePrefix}001";
+        public const string AlreadyDecided = $"{CodePrefix}002";
+        public const string DateRequired = $"{CodePrefix}003";
+    }
+
     public static class Holiday
     {
         private const string CodePrefix = $"{Prefix}Holiday:";

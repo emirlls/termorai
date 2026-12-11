@@ -12,6 +12,7 @@ public class ObligationPermissionDefinitionProvider : TermoraiPermissionDefiniti
             ObligationPermissions.Default,
             ObligationPermissions.Complete,
             ObligationPermissions.Assign,
+            ObligationPermissions.Review,
             ObligationPermissions.Manage
         );
     }

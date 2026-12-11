@@ -50,6 +50,19 @@ public class Obligation : AuditedAggregateRoot<Guid>, IMultiTenant
 
     public ObligationRecurrence Recurrence { get; private set; }
     public int ReminderDaysBefore { get; private set; }
+    public ObligationCategory Category { get; private set; }
+    public ObligationPriority Priority { get; private set; }
+    public ResponsibleParty ResponsibleParty { get; private set; }
+
+    /// <summary>The AI suggestion a person approved into this obligation.</summary>
+    public Guid? ProposalId { get; private set; }
+
+    /// <summary>The contract's sentence the obligation comes from, and where it is.</summary>
+    public string? SourceExcerpt { get; private set; }
+
+    public string? SourceClauseNumber { get; private set; }
+    public int? SourcePageNumber { get; private set; }
+    public Guid? SourceChunkId { get; private set; }
     public ObligationStatus Status { get; private set; }
 
     private readonly List<ObligationAssignee> _assignees = [];
@@ -88,6 +101,7 @@ public class Obligation : AuditedAggregateRoot<Guid>, IMultiTenant
         DueDate = dueDate;
         ReminderDaysBefore = CheckReminderDays(reminderDaysBefore);
         Status = ObligationStatus.Open;
+        Priority = ObligationPriority.Medium;
     }
 
     public static Obligation CreateDerived(
@@ -111,7 +125,9 @@ public class Obligation : AuditedAggregateRoot<Guid>, IMultiTenant
         {
             DocumentVersionId = Check.NotDefaultOrNull<Guid>(documentVersionId, nameof(documentVersionId)),
             SourceFieldKeys = JoinKeys(sourceFieldKeys),
-            IsHumanVerified = isHumanVerified
+            IsHumanVerified = isHumanVerified,
+            Category = kind == ObligationKind.ContractExpiry ? ObligationCategory.Renewal : ObligationCategory.Termination,
+            Priority = ObligationPriority.High
         };
     }
 
@@ -136,7 +152,46 @@ public class Obligation : AuditedAggregateRoot<Guid>, IMultiTenant
         return obligation;
     }
 
+    /// <summary>A suggestion a person approved: edited like a manual obligation, linked to its clause.</summary>
+    public static Obligation CreateFromProposal(
+        Guid id,
+        ObligationProposal proposal,
+        string title,
+        string? description,
+        ObligationSchedule schedule,
+        DateOnly scheduledDate,
+        BusinessDayRule businessDayRule,
+        ObligationRecurrence recurrence,
+        int reminderDaysBefore,
+        WorkCalendar calendar
+    )
+    {
+        var obligation = CreateManual(id, proposal.TenantId!.Value, proposal.DocumentId, title, description, schedule, scheduledDate,
+            businessDayRule, recurrence, reminderDaysBefore, calendar);
+        obligation.Source = ObligationSource.Proposal;
+        obligation.ProposalId = proposal.Id;
+        obligation.DocumentVersionId = proposal.DocumentVersionId;
+        obligation.SourceExcerpt = proposal.Evidence;
+        obligation.SourceClauseNumber = proposal.ClauseNumber;
+        obligation.SourcePageNumber = proposal.PageNumber;
+        obligation.SourceChunkId = proposal.ChunkId;
+        return obligation;
+    }
+
     public bool IsDerived => Source == ObligationSource.Derived;
+
+    /// <summary>What it is about, how much it matters and which side must act; derived obligations too.</summary>
+    public void Classify(ObligationCategory category, ObligationPriority priority, ResponsibleParty responsibleParty)
+    {
+        if (!Enum.IsDefined(category) || !Enum.IsDefined(priority) || !Enum.IsDefined(responsibleParty))
+        {
+            throw new ArgumentOutOfRangeException(nameof(category));
+        }
+
+        Category = category;
+        Priority = priority;
+        ResponsibleParty = responsibleParty;
+    }
 
     public bool IsOverdue(DateOnly today) => Status == ObligationStatus.Open && DueDate < today;
 

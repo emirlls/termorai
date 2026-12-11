@@ -16,6 +16,9 @@ public static class ObligationPermissions
     /// <summary>Choose who is responsible; without <see cref="Manage"/> only inside the own department.</summary>
     public const string Assign = $"{GroupName}.{PermissionTypes.Assign}";
 
-    /// <summary>Create, edit, assign and delete obligations.</summary>
+    /// <summary>Edit, reject or flag the obligations the AI suggested; approving one needs <see cref="Manage"/>.</summary>
+    public const string Review = $"{GroupName}.{PermissionTypes.Review}";
+
+    /// <summary>Create, edit, assign and delete obligations; approve AI suggestions.</summary>
     public const string Manage = $"{GroupName}.{PermissionTypes.Manage}";
 }

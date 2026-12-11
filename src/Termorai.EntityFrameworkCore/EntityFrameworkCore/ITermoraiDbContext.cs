@@ -46,5 +46,6 @@ public interface ITermoraiDbContext : IEfCoreDbContext
     DbSet<Obligation> Obligations { get; }
     DbSet<Department> Departments { get; }
     DbSet<ObligationEvidence> ObligationEvidence { get; }
+    DbSet<ObligationProposal> ObligationProposals { get; }
     DbSet<Holiday> Holidays { get; }
 }

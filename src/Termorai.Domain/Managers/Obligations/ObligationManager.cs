@@ -10,6 +10,8 @@ using Termorai.Entities.Extraction;
 using Termorai.Entities.Obligations;
 using Termorai.Enums;
 using Termorai.Obligations;
+using Termorai.Models.Obligations;
+using Termorai.Repositories.Extraction;
 using Termorai.Repositories.Obligations;
 using Volo.Abp;
 using Volo.Abp.Domain.Services;
@@ -27,13 +29,16 @@ public class ObligationManager : DomainService
     private readonly IObligationRepository _obligationRepository;
     private readonly WorkCalendarProvider _workCalendarProvider;
     private readonly ObligationEvidenceManager _obligationEvidenceManager;
+    private readonly IExtractedFieldRepository _extractedFieldRepository;
 
     public ObligationManager(
         IObligationRepository obligationRepository,
         WorkCalendarProvider workCalendarProvider,
-        ObligationEvidenceManager obligationEvidenceManager
+        ObligationEvidenceManager obligationEvidenceManager,
+        IExtractedFieldRepository extractedFieldRepository
     )
     {
+        _extractedFieldRepository = extractedFieldRepository;
         _obligationRepository = obligationRepository;
         _workCalendarProvider = workCalendarProvider;
         _obligationEvidenceManager = obligationEvidenceManager;
@@ -102,6 +107,28 @@ public class ObligationManager : DomainService
         var moved = (await _obligationRepository.GetOpenWithBusinessDayRuleAsync(cancellationToken)).Where(o => o.Realign(calendar)).ToList();
         await _obligationRepository.UpdateManyAsync(moved, autoSave: true, cancellationToken);
         return moved.Count;
+    }
+
+    /// <summary>The fixed date, or the contract date of the current version moved by the schedule's offset.</summary>
+    public async Task<DateOnly> ResolveAsync(
+        ContractDocument document,
+        ObligationSchedule schedule,
+        DateOnly? fixedDate,
+        WorkCalendar calendar,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (!schedule.IsRelative)
+        {
+            return fixedDate ?? throw new BusinessException(ExceptionCodes.Obligation.InvalidState);
+        }
+
+        var fields = document.CurrentVersionId is { } versionId
+            ? await _extractedFieldRepository.GetListByVersionAsync(versionId, cancellationToken)
+            : [];
+        var anchorValue = ObligationDeriver.AnchorValue(ToValues(fields), schedule.Anchor)
+                          ?? throw new BusinessException(ExceptionCodes.Obligation.AnchorMissing);
+        return schedule.Resolve(anchorValue, calendar);
     }
 
     public static IReadOnlyDictionary<string, ObligationFieldValue> ToValues(IEnumerable<ExtractedField> fields) =>

@@ -39,5 +39,12 @@ public record ObligationDto(
     string? CompletionNote,
     DateTime CreationTime,
     Guid? DepartmentId,
-    IReadOnlyList<ObligationEvidenceDto> Evidence
+    IReadOnlyList<ObligationEvidenceDto> Evidence,
+    ObligationCategory Category,
+    ObligationPriority Priority,
+    ResponsibleParty ResponsibleParty,
+    Guid? ProposalId,
+    string? SourceExcerpt,
+    string? SourceClauseNumber,
+    int? SourcePageNumber
 );
