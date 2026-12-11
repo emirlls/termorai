@@ -70,4 +70,4 @@ async def test_assistant_measures_abstention_and_legal_verdicts(make_client, set
     values = metrics(report)
     assert values["citationRecall"] == 1.0 and values["abstentionRate"] == 1.0
     assert values["legalVerdictRate"] == 0.5
-    assert json.loads(report.to_json())["promptVersion"] == "contract-answer-v1"
+    assert json.loads(report.to_json())["promptVersion"] == "contract-answer-v2"
