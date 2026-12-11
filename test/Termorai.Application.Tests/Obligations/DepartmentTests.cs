@@ -74,12 +74,12 @@ public class DepartmentTests : TermoraiApplicationTestBase
             visible.ShouldNotBeEmpty();
             visible.ShouldAllBe(o => o.DocumentId == financeDocument && o.DepartmentId == finance);
 
-            var assigned = await ObligationAppService.AssignAsync(visible[0].Id, new ObligationAssignDto(TestUsers.Zeynep.Id));
-            assigned.AssigneeUserId.ShouldBe(TestUsers.Zeynep.Id);
+            var assigned = await ObligationAppService.AssignAsync(visible[0].Id, new ObligationAssignDto([TestUsers.Zeynep.Id]));
+            assigned.AssigneeUserIds.ShouldBe([TestUsers.Zeynep.Id]);
 
-            (await Should.ThrowAsync<BusinessException>(ObligationAppService.AssignAsync(visible[0].Id, new ObligationAssignDto(TestUsers.Ayse.Id))))
+            (await Should.ThrowAsync<BusinessException>(ObligationAppService.AssignAsync(visible[0].Id, new ObligationAssignDto([TestUsers.Ayse.Id]))))
                 .Code.ShouldBe(ExceptionCodes.Department.OutsideDepartment);
-            (await Should.ThrowAsync<BusinessException>(ObligationAppService.AssignAsync(otherObligation, new ObligationAssignDto(TestUsers.Zeynep.Id))))
+            (await Should.ThrowAsync<BusinessException>(ObligationAppService.AssignAsync(otherObligation, new ObligationAssignDto([TestUsers.Zeynep.Id]))))
                 .Code.ShouldBe(ExceptionCodes.Obligation.NotFound);
 
             var report = await ObligationAppService.GetReportAsync();
@@ -98,7 +98,7 @@ public class DepartmentTests : TermoraiApplicationTestBase
         using (LoginAs(TestUsers.Ayse))
         {
             mine = (await ObligationAppService.GetByDocumentAsync(financeDocument)).Single(o => o.Kind == ObligationKind.RenewalNoticeDeadline).Id;
-            await ObligationAppService.AssignAsync(mine, new ObligationAssignDto(TestUsers.Zeynep.Id));
+            await ObligationAppService.AssignAsync(mine, new ObligationAssignDto([TestUsers.Zeynep.Id]));
         }
 
         using (LoginAs(TestUsers.Zeynep))

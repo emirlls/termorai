@@ -29,9 +29,12 @@ public enum AuditAction
     SettingsChanged = 63,
     DepartmentChanged = 64,
     MemberDepartmentChanged = 65,
+    HolidaysChanged = 66,
     ObligationCreated = 70,
     ObligationUpdated = 71,
     ObligationStatusChanged = 72,
     ObligationAssigned = 73,
-    ObligationDeleted = 74
+    ObligationDeleted = 74,
+    ObligationEvidenceAdded = 75,
+    ObligationEvidenceRemoved = 76
 }

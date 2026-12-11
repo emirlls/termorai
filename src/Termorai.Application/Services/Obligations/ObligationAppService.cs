@@ -5,21 +5,27 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Termorai.Access;
+using Termorai.Calendars;
 using Termorai.Constants;
 using Termorai.Dtos.Obligations;
 using Termorai.Entities.Documents;
 using Termorai.Entities.Obligations;
 using Termorai.Enums;
 using Termorai.Managers.Audit;
+using Termorai.Managers.Obligations;
+using Termorai.Obligations;
 using Termorai.Models.Obligations;
 using Termorai.Permissions.Obligations;
 using Termorai.Profiles.Obligations;
 using Termorai.Repositories.Departments;
 using Termorai.Repositories.Documents;
+using Termorai.Repositories.Extraction;
 using Termorai.Repositories.Obligations;
 using Termorai.Repositories.Workspaces;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
+using Volo.Abp.Authorization;
+using Volo.Abp.Content;
 using Volo.Abp.Users;
 
 namespace Termorai.Services.Obligations;
@@ -35,6 +41,11 @@ public class ObligationAppService : TermoraiAppService, IObligationAppService
     private readonly IDepartmentRepository _departmentRepository;
     private readonly AuditManager _auditManager;
     private readonly ObligationMapper _obligationMapper;
+    private readonly IObligationEvidenceRepository _evidenceRepository;
+    private readonly ObligationEvidenceManager _evidenceManager;
+    private readonly IExtractedFieldRepository _extractedFieldRepository;
+    private readonly IWorkspaceSettingsRepository _workspaceSettingsRepository;
+    private readonly WorkCalendarProvider _workCalendarProvider;
 
     public ObligationAppService(
         IObligationRepository obligationRepository,
@@ -44,7 +55,12 @@ public class ObligationAppService : TermoraiAppService, IObligationAppService
         ObligationAccessResolver obligationAccessResolver,
         IDepartmentRepository departmentRepository,
         AuditManager auditManager,
-        ObligationMapper obligationMapper
+        ObligationMapper obligationMapper,
+        IObligationEvidenceRepository evidenceRepository,
+        ObligationEvidenceManager evidenceManager,
+        IExtractedFieldRepository extractedFieldRepository,
+        IWorkspaceSettingsRepository workspaceSettingsRepository,
+        WorkCalendarProvider workCalendarProvider
     )
     {
         _obligationRepository = obligationRepository;
@@ -55,6 +71,11 @@ public class ObligationAppService : TermoraiAppService, IObligationAppService
         _departmentRepository = departmentRepository;
         _auditManager = auditManager;
         _obligationMapper = obligationMapper;
+        _evidenceRepository = evidenceRepository;
+        _evidenceManager = evidenceManager;
+        _extractedFieldRepository = extractedFieldRepository;
+        _workspaceSettingsRepository = workspaceSettingsRepository;
+        _workCalendarProvider = workCalendarProvider;
     }
 
     private DateOnly Today => DateOnly.FromDateTime(Clock.Now);
@@ -73,8 +94,7 @@ public class ObligationAppService : TermoraiAppService, IObligationAppService
             input.DepartmentId);
         var totalCount = await _obligationRepository.GetCountInScopeAsync(visibility, filter, cancellationToken);
         var obligations = await _obligationRepository.GetListInScopeAsync(visibility, filter, input.SkipCount, input.MaxResultCount, cancellationToken);
-        var documents = await GetDocumentsAsync(obligations, cancellationToken);
-        return new PagedResultDto<ObligationDto>(totalCount, obligations.Select(o => ToDto(o, documents.GetValueOrDefault(o.DocumentId))).ToList());
+        return new PagedResultDto<ObligationDto>(totalCount, await ToDtosAsync(obligations, cancellationToken));
     }
 
     public async Task<ObligationReportDto> GetReportAsync(CancellationToken cancellationToken = default)
@@ -105,7 +125,7 @@ public class ObligationAppService : TermoraiAppService, IObligationAppService
             throw new BusinessException(ExceptionCodes.Document.NotFound);
         }
 
-        return obligations.Select(o => ToDto(o, document)).ToList();
+        return await ToDtosAsync(obligations, cancellationToken);
     }
 
     [Authorize(ObligationPermissions.Manage)]
@@ -114,27 +134,52 @@ public class ObligationAppService : TermoraiAppService, IObligationAppService
         var userId = CurrentUser.GetId();
         var document = await _collectionAccessResolver.GetDocumentAsync(userId, input.DocumentId, cancellationToken);
         document.EnsureNotArchived();
-        await EnsureMemberAsync(input.AssigneeUserId, cancellationToken);
+        var assignees = input.AssigneeUserIds ?? [];
+        await EnsureMembersAsync(assignees, cancellationToken);
 
+        var calendar = await _workCalendarProvider.GetAsync(cancellationToken);
+        var schedule = new ObligationSchedule(input.Anchor, input.OffsetValue, input.OffsetUnit);
+        var scheduledDate = await ResolveAsync(document, schedule, input.DueDate, calendar, cancellationToken);
         var obligation = Obligation.CreateManual(
-            GuidGenerator.Create(), document.TenantId!.Value, document.Id, input.Title, input.Description, input.DueDate, input.Recurrence,
-            input.ReminderDaysBefore);
-        obligation.Assign(input.AssigneeUserId);
+            GuidGenerator.Create(), document.TenantId!.Value, document.Id, input.Title, input.Description, schedule, scheduledDate,
+            input.BusinessDayRule, input.Recurrence, input.ReminderDaysBefore, calendar);
+        obligation.SetAssignees(assignees);
         await _obligationRepository.InsertAsync(obligation, autoSave: true, cancellationToken);
         await _auditManager.RecordAsync(userId, AuditAction.ObligationCreated, document.CollectionId, document.Id, obligation.Id,
             cancellationToken: cancellationToken);
-        return ToDto(obligation, document);
+        return (await ToDtosAsync([obligation], cancellationToken))[0];
     }
 
     [Authorize(ObligationPermissions.Manage)]
     public async Task<ObligationDto> UpdateAsync(Guid id, ObligationUpdateDto input, CancellationToken cancellationToken = default)
     {
         var (obligation, document) = await GetObligationAsync(id, cancellationToken);
-        obligation.Update(input.Title, input.Description, input.DueDate, input.Recurrence, input.ReminderDaysBefore);
+        var calendar = await _workCalendarProvider.GetAsync(cancellationToken);
+        obligation.Update(input.Title, input.Description, input.Recurrence, input.ReminderDaysBefore);
+        if (obligation.IsDerived)
+        {
+            if (input.Anchor is not null || input.DueDate is not null)
+            {
+                throw new BusinessException(ExceptionCodes.Obligation.DerivedNotEditable);
+            }
+
+            obligation.ChangeBusinessDayRule(input.BusinessDayRule, calendar);
+        }
+        else
+        {
+            var schedule = input.Anchor is { } anchor
+                ? new ObligationSchedule(anchor, input.OffsetValue ?? 0, input.OffsetUnit ?? ObligationOffsetUnit.Days)
+                : obligation.Schedule;
+            var scheduledDate = schedule == obligation.Schedule && input.DueDate is null
+                ? obligation.ScheduledDate
+                : await ResolveAsync(document, schedule, input.DueDate, calendar, cancellationToken);
+            obligation.Reschedule(schedule, scheduledDate, input.BusinessDayRule, calendar);
+        }
+
         await _obligationRepository.UpdateAsync(obligation, autoSave: true, cancellationToken);
         await _auditManager.RecordAsync(CurrentUser.GetId(), AuditAction.ObligationUpdated, document.CollectionId, document.Id, obligation.Id,
             cancellationToken: cancellationToken);
-        return ToDto(obligation, document);
+        return (await ToDtosAsync([obligation], cancellationToken))[0];
     }
 
     [Authorize(ObligationPermissions.Complete)]
@@ -145,7 +190,7 @@ public class ObligationAppService : TermoraiAppService, IObligationAppService
         switch (input.Status)
         {
             case ObligationStatus.Completed:
-                obligation.Complete(userId, input.Note, Clock.Now);
+                obligation.Complete(userId, input.Note, Clock.Now, await _workCalendarProvider.GetAsync(cancellationToken));
                 break;
             case ObligationStatus.Dismissed:
                 obligation.Dismiss(userId, input.Note, Clock.Now);
@@ -158,37 +203,41 @@ public class ObligationAppService : TermoraiAppService, IObligationAppService
         await _obligationRepository.UpdateAsync(obligation, autoSave: true, cancellationToken);
         await _auditManager.RecordAsync(userId, AuditAction.ObligationStatusChanged, document.CollectionId, document.Id, obligation.Id,
             input.Status.ToString(), cancellationToken);
-        return ToDto(obligation, document);
+        return (await ToDtosAsync([obligation], cancellationToken))[0];
     }
 
     /// <summary>
-    /// With <see cref="ObligationPermissions.Manage"/> to any active member; a department manager only hands out the
+    /// With <see cref="ObligationPermissions.Manage"/> to any active members; a department manager only hands out the
     /// obligations of their department's contracts, to members of that department.
     /// </summary>
     [Authorize(ObligationPermissions.Assign)]
     public async Task<ObligationDto> AssignAsync(Guid id, ObligationAssignDto input, CancellationToken cancellationToken = default)
     {
         var (obligation, document) = await GetObligationAsync(id, cancellationToken);
-        await EnsureMemberAsync(input.AssigneeUserId, cancellationToken);
+        var assignees = input.AssigneeUserIds.Distinct().ToList();
+        await EnsureMembersAsync(assignees, cancellationToken);
         if (!await _collectionAccessResolver.IsGrantedAsync(CurrentUser.GetId(), ObligationPermissions.Manage))
         {
             var visibility = await _obligationAccessResolver.GetVisibilityAsync(CurrentUser.GetId(), cancellationToken);
-            var assigneeDepartment = input.AssigneeUserId is { } assignee
-                ? (await _workspaceMembershipRepository.FindByUserIdAsync(assignee, cancellationToken))?.DepartmentId
-                : visibility.ManagedDepartmentId;
-            if (visibility.ManagedDepartmentId is null
-                || document.DepartmentId != visibility.ManagedDepartmentId
-                || assigneeDepartment != visibility.ManagedDepartmentId)
+            if (visibility.ManagedDepartmentId is not { } department || document.DepartmentId != department)
             {
                 throw new BusinessException(ExceptionCodes.Department.OutsideDepartment);
             }
+
+            foreach (var assignee in assignees)
+            {
+                if ((await _workspaceMembershipRepository.FindByUserIdAsync(assignee, cancellationToken))?.DepartmentId != department)
+                {
+                    throw new BusinessException(ExceptionCodes.Department.OutsideDepartment);
+                }
+            }
         }
 
-        obligation.Assign(input.AssigneeUserId);
+        obligation.SetAssignees(assignees);
         await _obligationRepository.UpdateAsync(obligation, autoSave: true, cancellationToken);
         await _auditManager.RecordAsync(CurrentUser.GetId(), AuditAction.ObligationAssigned, document.CollectionId, document.Id, obligation.Id,
             cancellationToken: cancellationToken);
-        return ToDto(obligation, document);
+        return (await ToDtosAsync([obligation], cancellationToken))[0];
     }
 
     [Authorize(ObligationPermissions.Manage)]
@@ -200,13 +249,89 @@ public class ObligationAppService : TermoraiAppService, IObligationAppService
             throw new BusinessException(ExceptionCodes.Obligation.DerivedNotEditable);
         }
 
+        await _evidenceManager.DeleteByObligationsAsync([obligation.Id], cancellationToken);
         await _obligationRepository.DeleteAsync(obligation, autoSave: true, cancellationToken);
         await _auditManager.RecordAsync(CurrentUser.GetId(), AuditAction.ObligationDeleted, document.CollectionId, document.Id, obligation.Id,
             obligation.Title, cancellationToken);
     }
 
-    private ObligationDto ToDto(Obligation obligation, ContractDocument? document) =>
-        _obligationMapper.ToDto(obligation, document?.Title, document?.DepartmentId, Today);
+    [Authorize(ObligationPermissions.Complete)]
+    public async Task<ObligationEvidenceDto> AddEvidenceAsync(Guid id, ObligationEvidenceUploadDto input, CancellationToken cancellationToken = default)
+    {
+        var (obligation, document) = await GetObligationAsync(id, cancellationToken);
+        var settings = await _workspaceSettingsRepository.FindCurrentAsync(cancellationToken);
+        var maxSize = settings?.MaxUploadSizeInBytes ?? Entities.Workspaces.WorkspaceSettings.Defaults.MaxUploadSizeInMegabytes * 1024L * 1024L;
+        await using var stream = input.File.GetStream();
+        var evidence = await _evidenceManager.AddAsync(obligation, CurrentUser.GetId(), input.File.FileName, stream, maxSize, cancellationToken);
+        await _auditManager.RecordAsync(CurrentUser.GetId(), AuditAction.ObligationEvidenceAdded, document.CollectionId, document.Id, obligation.Id,
+            evidence.FileName, cancellationToken);
+        return _obligationMapper.ToDto(evidence);
+    }
+
+    public async Task<IRemoteStreamContent> GetEvidenceFileAsync(Guid id, Guid evidenceId, CancellationToken cancellationToken = default)
+    {
+        var evidence = await GetEvidenceAsync(id, evidenceId, cancellationToken);
+        var content = await _evidenceManager.GetContentAsync(evidence, cancellationToken);
+        return new RemoteStreamContent(content, evidence.FileName, evidence.ContentType);
+    }
+
+    [Authorize(ObligationPermissions.Complete)]
+    public async Task DeleteEvidenceAsync(Guid id, Guid evidenceId, CancellationToken cancellationToken = default)
+    {
+        var (obligation, document) = await GetObligationAsync(id, cancellationToken);
+        var evidence = await GetEvidenceAsync(id, evidenceId, cancellationToken);
+        var userId = CurrentUser.GetId();
+        if (evidence.UploadedByUserId != userId && !await _collectionAccessResolver.IsGrantedAsync(userId, ObligationPermissions.Manage))
+        {
+            throw new AbpAuthorizationException(code: ExceptionCodes.Obligation.EvidenceNotFound);
+        }
+
+        await _evidenceManager.DeleteAsync(evidence, cancellationToken);
+        await _auditManager.RecordAsync(userId, AuditAction.ObligationEvidenceRemoved, document.CollectionId, document.Id, obligation.Id,
+            evidence.FileName, cancellationToken);
+    }
+
+    private async Task<ObligationEvidence> GetEvidenceAsync(Guid id, Guid evidenceId, CancellationToken cancellationToken)
+    {
+        var (obligation, _) = await GetObligationAsync(id, cancellationToken);
+        var evidence = await _evidenceRepository.FindAsync(evidenceId, cancellationToken: cancellationToken);
+        return evidence is not null && evidence.ObligationId == obligation.Id
+            ? evidence
+            : throw new BusinessException(ExceptionCodes.Obligation.EvidenceNotFound);
+    }
+
+    /// <summary>The fixed date, or the contract date of the current version moved by the schedule's offset.</summary>
+    private async Task<DateOnly> ResolveAsync(
+        ContractDocument document,
+        ObligationSchedule schedule,
+        DateOnly? fixedDate,
+        WorkCalendar calendar,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!schedule.IsRelative)
+        {
+            return fixedDate ?? throw new BusinessException(ExceptionCodes.Obligation.InvalidState);
+        }
+
+        var fields = document.CurrentVersionId is { } versionId
+            ? await _extractedFieldRepository.GetListByVersionAsync(versionId, cancellationToken)
+            : [];
+        var anchorValue = ObligationDeriver.AnchorValue(ObligationManager.ToValues(fields), schedule.Anchor)
+                          ?? throw new BusinessException(ExceptionCodes.Obligation.AnchorMissing);
+        return schedule.Resolve(anchorValue, calendar);
+    }
+
+    private ObligationDto ToDto(Obligation obligation, ContractDocument? document, IEnumerable<ObligationEvidence>? evidence = null) =>
+        _obligationMapper.ToDto(obligation, document?.Title, document?.DepartmentId, Today, evidence);
+
+    private async Task<List<ObligationDto>> ToDtosAsync(IReadOnlyCollection<Obligation> obligations, CancellationToken cancellationToken)
+    {
+        var documents = await GetDocumentsAsync(obligations, cancellationToken);
+        var evidence = (await _evidenceRepository.GetListByObligationsAsync(obligations.Select(o => o.Id).ToList(), cancellationToken))
+            .ToLookup(e => e.ObligationId);
+        return obligations.Select(o => ToDto(o, documents.GetValueOrDefault(o.DocumentId), evidence[o.Id])).ToList();
+    }
 
     private async Task<(Obligation Obligation, ContractDocument Document)> GetObligationAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -214,9 +339,10 @@ public class ObligationAppService : TermoraiAppService, IObligationAppService
         return (obligation, document);
     }
 
-    private async Task EnsureMemberAsync(Guid? userId, CancellationToken cancellationToken)
+    private async Task EnsureMembersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
     {
-        if (userId is { } id && (await _workspaceMembershipRepository.GetActiveUserIdsAsync([id], cancellationToken)).Count == 0)
+        var distinct = userIds.Distinct().ToList();
+        if (distinct.Count > 0 && (await _workspaceMembershipRepository.GetActiveUserIdsAsync(distinct, cancellationToken)).Count != distinct.Count)
         {
             throw new BusinessException(ExceptionCodes.Workspace.MemberNotFound);
         }

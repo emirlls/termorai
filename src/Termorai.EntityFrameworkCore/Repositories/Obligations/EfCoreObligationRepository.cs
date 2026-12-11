@@ -108,6 +108,13 @@ public class EfCoreObligationRepository : EfCoreRepository<ITermoraiDbContext, O
         await DeleteDirectAsync(o => o.DocumentId == documentId, GetCancellationToken(cancellationToken));
     }
 
+    public async Task<List<Obligation>> GetOpenWithBusinessDayRuleAsync(CancellationToken cancellationToken = default)
+    {
+        return await (await GetQueryableAsync())
+            .Where(o => o.Status == ObligationStatus.Open && o.BusinessDayRule != BusinessDayRule.None)
+            .ToListAsync(GetCancellationToken(cancellationToken));
+    }
+
     /// <summary>Visible obligations (see <see cref="ObligationVisibility"/>) of non-archived documents, filtered.</summary>
     private async Task<IQueryable<Obligation>> FilterAsync(ObligationVisibility visibility, ObligationFilter filter)
     {
@@ -124,9 +131,9 @@ public class EfCoreObligationRepository : EfCoreRepository<ITermoraiDbContext, O
         return (await GetQueryableAsync())
             .Where(o => readable.Contains(o.DocumentId)
                         || managed.Contains(o.DocumentId)
-                        || (o.AssigneeUserId == userId && activeIds.Contains(o.DocumentId)))
+                        || (o.Assignees.Any(a => a.UserId == userId) && activeIds.Contains(o.DocumentId)))
             .Where(o => filter.Status == null || o.Status == filter.Status)
-            .Where(o => filter.AssigneeUserId == null || o.AssigneeUserId == filter.AssigneeUserId)
+            .Where(o => filter.AssigneeUserId == null || o.Assignees.Any(a => a.UserId == filter.AssigneeUserId))
             .Where(o => filter.DocumentId == null || o.DocumentId == filter.DocumentId)
             .Where(o => filter.DueFrom == null || o.DueDate >= filter.DueFrom)
             .Where(o => filter.DueTo == null || o.DueDate <= filter.DueTo)

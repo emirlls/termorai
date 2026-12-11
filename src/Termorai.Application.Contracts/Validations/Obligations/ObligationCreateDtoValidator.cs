@@ -1,6 +1,7 @@
 using FluentValidation;
 using Termorai.Constants;
 using Termorai.Dtos.Obligations;
+using Termorai.Enums;
 
 namespace Termorai.Validations.Obligations;
 
@@ -11,7 +12,14 @@ public class ObligationCreateDtoValidator : AbstractValidator<ObligationCreateDt
         RuleFor(x => x.DocumentId).NotEmpty();
         RuleFor(x => x.Title).NotEmpty().MaximumLength(ObligationConstants.TitleMaxLength);
         RuleFor(x => x.Description).MaximumLength(ObligationConstants.DescriptionMaxLength);
+        RuleFor(x => x.Anchor).IsInEnum();
+        RuleFor(x => x.DueDate).NotNull().When(x => x.Anchor == ObligationAnchor.FixedDate);
+        RuleFor(x => x.OffsetUnit).IsInEnum();
+        RuleFor(x => x.OffsetValue).InclusiveBetween(-ObligationConstants.MaxOffset, ObligationConstants.MaxOffset);
+        RuleFor(x => x.BusinessDayRule).IsInEnum();
         RuleFor(x => x.Recurrence).IsInEnum();
+        RuleFor(x => x.Recurrence).Equal(ObligationRecurrence.None).When(x => x.Anchor != ObligationAnchor.FixedDate);
         RuleFor(x => x.ReminderDaysBefore).InclusiveBetween(0, ObligationConstants.MaxReminderDays);
+        RuleFor(x => x.AssigneeUserIds!.Count).LessThanOrEqualTo(ObligationConstants.MaxAssignees).When(x => x.AssigneeUserIds is not null);
     }
 }

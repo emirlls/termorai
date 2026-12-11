@@ -2,6 +2,7 @@ using Termorai.Entities.Audit;
 using Termorai.Entities.Collections;
 using Termorai.Entities.Conversations;
 using Termorai.Entities.Departments;
+using Termorai.Entities.Holidays;
 using Termorai.Entities.Documents;
 using Termorai.Entities.Extraction;
 using Termorai.Entities.Notifications;
@@ -40,6 +41,8 @@ public class TermoraiDbContext : AbpDbContext<TermoraiDbContext>, ITermoraiDbCon
     public DbSet<Notification> Notifications { get; set; } = default!;
     public DbSet<Obligation> Obligations { get; set; } = default!;
     public DbSet<Department> Departments { get; set; } = default!;
+    public DbSet<ObligationEvidence> ObligationEvidence { get; set; } = default!;
+    public DbSet<Holiday> Holidays { get; set; } = default!;
 
     public TermoraiDbContext(DbContextOptions<TermoraiDbContext> options)
         : base(options)

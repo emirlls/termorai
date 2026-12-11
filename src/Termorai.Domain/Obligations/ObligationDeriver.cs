@@ -54,6 +54,15 @@ public static class ObligationDeriver
 
     private static string? Value(IReadOnlyDictionary<string, ObligationFieldValue> fields, string key) => fields.GetValueOrDefault(key)?.Value;
 
+    /// <summary>The contract date a relative obligation is counted from, when the field holds a date.</summary>
+    public static DateOnly? AnchorValue(IReadOnlyDictionary<string, ObligationFieldValue> fields, ObligationAnchor anchor) => anchor switch
+    {
+        ObligationAnchor.StartDate => Date(fields, FieldKeys.StartDate),
+        ObligationAnchor.EffectiveDate => Date(fields, FieldKeys.EffectiveDate),
+        ObligationAnchor.EndDate => Date(fields, FieldKeys.EndDate),
+        _ => null
+    };
+
     private static DateOnly? Date(IReadOnlyDictionary<string, ObligationFieldValue> fields, string key) =>
         DateOnly.TryParseExact(Value(fields, key), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
 

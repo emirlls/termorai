@@ -36,4 +36,7 @@ public interface IObligationRepository : IRepository<Obligation, Guid>
     Task<List<Guid>> GetDocumentIdsWithoutDerivedAsync(int maxResultCount, CancellationToken cancellationToken = default);
 
     Task DeleteByDocumentAsync(Guid documentId, CancellationToken cancellationToken = default);
+
+    /// <summary>Open obligations of the current workspace kept to business days, for moving them when holidays change.</summary>
+    Task<List<Obligation>> GetOpenWithBusinessDayRuleAsync(CancellationToken cancellationToken = default);
 }

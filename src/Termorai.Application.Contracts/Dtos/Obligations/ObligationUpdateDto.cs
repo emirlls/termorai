@@ -3,11 +3,18 @@ using Termorai.Enums;
 
 namespace Termorai.Dtos.Obligations;
 
-/// <summary>Title, due date and recurrence only apply to manual obligations; leave them empty for derived ones.</summary>
+/// <summary>
+/// Title, recurrence and schedule (<see cref="Anchor"/>, <see cref="DueDate"/>, offset) only apply to manual
+/// obligations; leave them empty for derived ones. <see cref="BusinessDayRule"/> applies to both.
+/// </summary>
 public record ObligationUpdateDto(
     string? Title,
     string? Description,
-    DateOnly? DueDate,
     ObligationRecurrence? Recurrence,
-    int ReminderDaysBefore
+    int ReminderDaysBefore,
+    BusinessDayRule BusinessDayRule,
+    ObligationAnchor? Anchor,
+    DateOnly? DueDate,
+    int? OffsetValue,
+    ObligationOffsetUnit? OffsetUnit
 );
