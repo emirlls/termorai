@@ -15,8 +15,9 @@ using Volo.Abp.MultiTenancy;
 namespace Termorai.Search;
 
 /// <summary>
-/// Keyword search with PostgreSQL full text: <c>websearch_to_tsquery</c> over the generated <c>search_vector</c>
-/// column (GIN index), ranked by <c>ts_rank_cd</c>. Runs only inside the current workspace and over the authorized versions the caller passes in.
+/// Keyword search with PostgreSQL full text: chunks matching any term of the question (by word beginning, see
+/// <see cref="KeywordQuery"/>) over the generated <c>search_vector</c> column (GIN index), ranked by <c>ts_rank_cd</c>,
+/// so chunks matching more terms come first. Runs only inside the current workspace and over the authorized versions the caller passes in.
 /// </summary>
 [Dependency(ReplaceServices = true)]
 [ExposeServices(typeof(IChunkKeywordSearcher))]
@@ -25,7 +26,7 @@ public class PostgreSqlChunkKeywordSearcher : IChunkKeywordSearcher, ITransientD
     private static readonly string Sql = $"""
         SELECT c.id AS "ChunkId", ts_rank_cd(c.{DatabaseConstants.FullText.SearchVectorColumn}, q.query)::double precision AS "Score"
         FROM {DatabaseConstants.SchemaName}.{DatabaseConstants.Tables.DocumentChunks} c,
-             websearch_to_tsquery('{DatabaseConstants.FullText.Configuration}'::regconfig, @query) AS q(query)
+             to_tsquery('{DatabaseConstants.FullText.Configuration}'::regconfig, @query) AS q(query)
         WHERE c.tenant_id = @tenantId
           AND c.document_version_id = ANY(@versionIds)
           AND c.{DatabaseConstants.FullText.SearchVectorColumn} @@ q.query
@@ -49,7 +50,8 @@ public class PostgreSqlChunkKeywordSearcher : IChunkKeywordSearcher, ITransientD
         CancellationToken cancellationToken = default
     )
     {
-        if (documentVersionIds.Count == 0 || string.IsNullOrWhiteSpace(query) || _currentTenant.Id is not { } tenantId)
+        var tsQuery = KeywordQuery.ToTsQuery(query);
+        if (documentVersionIds.Count == 0 || tsQuery is null || _currentTenant.Id is not { } tenantId)
         {
             return [];
         }
@@ -58,7 +60,7 @@ public class PostgreSqlChunkKeywordSearcher : IChunkKeywordSearcher, ITransientD
         return await dbContext.Database
             .SqlQueryRaw<ChunkSearchHit>(
                 Sql,
-                new NpgsqlParameter("query", query),
+                new NpgsqlParameter("query", tsQuery),
                 new NpgsqlParameter("tenantId", tenantId),
                 new NpgsqlParameter("versionIds", documentVersionIds.ToArray()),
                 new NpgsqlParameter("limit", maxResultCount))
