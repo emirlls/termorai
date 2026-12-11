@@ -1,9 +1,11 @@
 using Termorai.Entities.Audit;
 using Termorai.Entities.Collections;
 using Termorai.Entities.Conversations;
+using Termorai.Entities.Departments;
 using Termorai.Entities.Documents;
 using Termorai.Entities.Extraction;
 using Termorai.Entities.Notifications;
+using Termorai.Entities.Obligations;
 using Termorai.Entities.Processing;
 using Termorai.Entities.Reviews;
 using Termorai.Entities.Risks;
@@ -40,4 +42,6 @@ public interface ITermoraiDbContext : IEfCoreDbContext
     DbSet<ContractAuditEntry> ContractAuditEntries { get; }
     DbSet<AiUsageRecord> AiUsageRecords { get; }
     DbSet<Notification> Notifications { get; }
+    DbSet<Obligation> Obligations { get; }
+    DbSet<Department> Departments { get; }
 }

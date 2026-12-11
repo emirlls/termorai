@@ -1,3 +1,4 @@
+using Termorai.Entities.Departments;
 using Termorai.Constants;
 using Termorai.Entities.Workspaces;
 using Microsoft.EntityFrameworkCore;
@@ -18,5 +19,6 @@ public class WorkspaceMembershipConfiguration : IEntityTypeConfiguration<Workspa
 
         builder.HasIndex(m => new { m.TenantId, m.UserId }).IsUnique();
         builder.HasIndex(m => new { m.UserId, m.IsActive });
+        builder.HasOne<Department>().WithMany().HasForeignKey(m => m.DepartmentId).OnDelete(DeleteBehavior.SetNull);
     }
 }

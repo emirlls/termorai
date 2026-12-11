@@ -8,11 +8,15 @@ using Microsoft.AspNetCore.Authorization;
 using Termorai.Access;
 using Termorai.Constants;
 using Termorai.Dtos.Dashboard;
+using Termorai.Dtos.Obligations;
 using Termorai.Enums;
 using Termorai.Extraction;
+using Termorai.Models.Obligations;
+using Termorai.Profiles.Obligations;
 using Termorai.Permissions.Workspaces;
 using Termorai.Repositories.Documents;
 using Termorai.Repositories.Extraction;
+using Termorai.Repositories.Obligations;
 using Termorai.Repositories.Reviews;
 using Termorai.Repositories.Risks;
 using Volo.Abp.Users;
@@ -29,6 +33,9 @@ public class DashboardAppService : TermoraiAppService, IDashboardAppService
     private readonly IExtractedFieldRepository _extractedFieldRepository;
     private readonly IRiskFindingRepository _riskFindingRepository;
     private readonly IReviewTaskRepository _reviewTaskRepository;
+    private readonly IObligationRepository _obligationRepository;
+    private readonly ObligationMapper _obligationMapper;
+    private readonly ObligationAccessResolver _obligationAccessResolver;
     private readonly CollectionAccessResolver _collectionAccessResolver;
 
     public DashboardAppService(
@@ -36,6 +43,9 @@ public class DashboardAppService : TermoraiAppService, IDashboardAppService
         IExtractedFieldRepository extractedFieldRepository,
         IRiskFindingRepository riskFindingRepository,
         IReviewTaskRepository reviewTaskRepository,
+        IObligationRepository obligationRepository,
+        ObligationMapper obligationMapper,
+        ObligationAccessResolver obligationAccessResolver,
         CollectionAccessResolver collectionAccessResolver
     )
     {
@@ -43,6 +53,9 @@ public class DashboardAppService : TermoraiAppService, IDashboardAppService
         _extractedFieldRepository = extractedFieldRepository;
         _riskFindingRepository = riskFindingRepository;
         _reviewTaskRepository = reviewTaskRepository;
+        _obligationRepository = obligationRepository;
+        _obligationMapper = obligationMapper;
+        _obligationAccessResolver = obligationAccessResolver;
         _collectionAccessResolver = collectionAccessResolver;
     }
 
@@ -55,13 +68,35 @@ public class DashboardAppService : TermoraiAppService, IDashboardAppService
         var myTasks = await _reviewTaskRepository.GetCountInScopeAsync(scope, null, userId, null, cancellationToken)
                       - await _reviewTaskRepository.GetCountInScopeAsync(scope, ReviewTaskStatus.Approved, userId, null, cancellationToken)
                       - await _reviewTaskRepository.GetCountInScopeAsync(scope, ReviewTaskStatus.Rejected, userId, null, cancellationToken);
+        var today = DateOnly.FromDateTime(Clock.Now);
+        var visibility = await _obligationAccessResolver.GetVisibilityAsync(userId, cancellationToken);
+        var overdue = await _obligationRepository.GetCountInScopeAsync(visibility, new ObligationFilter(OverdueBefore: today), cancellationToken);
 
         return new DashboardDto(
             byStatus.Where(s => s.Key != DocumentStatus.Archived).Sum(s => s.Value),
             byStatus,
             openFindings,
             await GetUpcomingAsync(scope, cancellationToken),
-            myTasks);
+            myTasks,
+            overdue,
+            await GetUpcomingObligationsAsync(visibility, today, cancellationToken));
+    }
+
+    /// <summary>Open obligations due from today to <see cref="ObligationConstants.UpcomingDays"/> days ahead, soonest first.</summary>
+    private async Task<List<ObligationDto>> GetUpcomingObligationsAsync(
+        ObligationVisibility visibility,
+        DateOnly today,
+        CancellationToken cancellationToken
+    )
+    {
+        var filter = new ObligationFilter(ObligationStatus.Open, DueFrom: today, DueTo: today.AddDays(ObligationConstants.UpcomingDays));
+        var obligations = await _obligationRepository.GetListInScopeAsync(visibility, filter, 0, ObligationConstants.UpcomingListSize, cancellationToken);
+        var ids = obligations.Select(o => o.DocumentId).Distinct().ToList();
+        var documents = (await _contractDocumentRepository.GetListAsync(d => ids.Contains(d.Id), cancellationToken: cancellationToken))
+            .ToDictionary(d => d.Id);
+        return obligations
+            .Select(o => _obligationMapper.ToDto(o, documents.GetValueOrDefault(o.DocumentId)?.Title, documents.GetValueOrDefault(o.DocumentId)?.DepartmentId, today))
+            .ToList();
     }
 
     /// <summary>End dates within the window, from the current versions; human-verified values are marked as such.</summary>

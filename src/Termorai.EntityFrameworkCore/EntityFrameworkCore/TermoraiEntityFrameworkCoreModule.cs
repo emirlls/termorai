@@ -1,9 +1,11 @@
 using Termorai.Entities.Audit;
 using Termorai.Entities.Collections;
 using Termorai.Entities.Conversations;
+using Termorai.Entities.Departments;
 using Termorai.Entities.Documents;
 using Termorai.Entities.Extraction;
 using Termorai.Entities.Notifications;
+using Termorai.Entities.Obligations;
 using Termorai.Entities.Processing;
 using Termorai.Entities.Reviews;
 using Termorai.Entities.Risks;
@@ -14,6 +16,8 @@ using Termorai.Repositories.Conversations;
 using Termorai.Repositories.Documents;
 using Termorai.Repositories.Extraction;
 using Termorai.Repositories.Notifications;
+using Termorai.Repositories.Obligations;
+using Termorai.Repositories.Departments;
 using Termorai.Repositories.Processing;
 using Termorai.Repositories.Reviews;
 using Termorai.Repositories.Risks;
@@ -55,6 +59,8 @@ public class TermoraiEntityFrameworkCoreModule : AbpModule
             options.AddRepository<ContractAuditEntry, EfCoreContractAuditEntryRepository>();
             options.AddRepository<AiUsageRecord, EfCoreAiUsageRecordRepository>();
             options.AddRepository<Notification, EfCoreNotificationRepository>();
+            options.AddRepository<Obligation, EfCoreObligationRepository>();
+            options.AddRepository<Department, EfCoreDepartmentRepository>();
         });
     }
 }

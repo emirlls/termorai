@@ -11,5 +11,6 @@ public record WorkspaceMemberDto(
     string? FullName,
     WorkspaceRole Role,
     DateTime JoinedAt,
-    bool IsActive
+    bool IsActive,
+    Guid? DepartmentId
 );

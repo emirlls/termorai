@@ -1,3 +1,4 @@
+using Termorai.Entities.Departments;
 using Termorai.Constants;
 using Termorai.Entities.Documents;
 using Termorai.Entities.Collections;
@@ -24,5 +25,6 @@ public class ContractDocumentConfiguration : IEntityTypeConfiguration<ContractDo
 
         builder.HasIndex(d => new { d.TenantId, d.CollectionId, d.Status });
         builder.HasIndex(d => new { d.TenantId, d.ArchivedAt });
+        builder.HasOne<Department>().WithMany().HasForeignKey(d => d.DepartmentId).OnDelete(DeleteBehavior.SetNull);
     }
 }

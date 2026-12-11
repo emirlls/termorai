@@ -8,6 +8,7 @@ using Termorai.Permissions.Audit;
 using Termorai.Permissions.Collections;
 using Termorai.Permissions.Documents;
 using Termorai.Permissions.Extraction;
+using Termorai.Permissions.Obligations;
 using Termorai.Permissions.Platform;
 using Termorai.Permissions.Reviews;
 using Termorai.Permissions.Risks;
@@ -32,6 +33,7 @@ public static class TermoraiPermissions
         typeof(DocumentPermissions),
         typeof(ExtractionPermissions),
         typeof(RiskPermissions),
+        typeof(ObligationPermissions),
         typeof(AssistantPermissions),
         typeof(ReviewPermissions),
         typeof(AuditPermissions),
@@ -49,6 +51,7 @@ public static class TermoraiPermissions
         DocumentPermissions.Default, DocumentPermissions.Download,
         ExtractionPermissions.Default,
         RiskPermissions.Default,
+        ObligationPermissions.Default,
         AssistantPermissions.Default
     ];
 
@@ -57,6 +60,7 @@ public static class TermoraiPermissions
         .. ReaderPermissions,
         ExtractionPermissions.Review,
         RiskPermissions.Review,
+        ObligationPermissions.Complete,
         ReviewPermissions.Default, ReviewPermissions.Decide
     ];
 
@@ -65,6 +69,7 @@ public static class TermoraiPermissions
         .. ReviewerPermissions.Where(permission => permission != ReviewPermissions.Decide),
         CollectionPermissions.ViewAll, CollectionPermissions.Manage, CollectionPermissions.ManageAccess,
         DocumentPermissions.Upload, DocumentPermissions.Archive,
+        ObligationPermissions.Assign, ObligationPermissions.Manage,
         ReviewPermissions.Manage
     ];
 
@@ -75,8 +80,23 @@ public static class TermoraiPermissions
         DocumentPermissions.Default, DocumentPermissions.Download,
         ExtractionPermissions.Default,
         RiskPermissions.Default,
+        ObligationPermissions.Default,
         ReviewPermissions.Default,
         AuditPermissions.Default
+    ];
+
+    /// <summary>Reads like a reader where collections allow it; owns the obligations of the department's contracts.</summary>
+    private static readonly string[] DepartmentManagerPermissions =
+    [
+        .. ReaderPermissions,
+        ObligationPermissions.Complete, ObligationPermissions.Assign
+    ];
+
+    /// <summary>Only the obligations assigned to them: no contracts, findings or assistant.</summary>
+    private static readonly string[] EmployeePermissions =
+    [
+        WorkspacePermissions.Default,
+        ObligationPermissions.Default, ObligationPermissions.Complete
     ];
 
     private static readonly string[] TenantAdminPermissions =
@@ -119,6 +139,8 @@ public static class TermoraiPermissions
             WorkspaceRole.Reviewer => ReviewerPermissions,
             WorkspaceRole.Reader => ReaderPermissions,
             WorkspaceRole.Auditor => AuditorPermissions,
+            WorkspaceRole.DepartmentManager => DepartmentManagerPermissions,
+            WorkspaceRole.Employee => EmployeePermissions,
             _ => []
         };
 

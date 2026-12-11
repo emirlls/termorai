@@ -23,7 +23,8 @@ public class DocumentMapper : ITransientDependency
             document.OwnerUserId,
             document.CreationTime,
             document.LastModificationTime,
-            document.ArchivedAt
+            document.ArchivedAt,
+            document.DepartmentId
         );
     }
 

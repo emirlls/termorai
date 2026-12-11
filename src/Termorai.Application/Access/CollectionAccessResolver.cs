@@ -74,6 +74,10 @@ public class CollectionAccessResolver : ITransientDependency
     }
 
     /// <summary>A principal carrying only the user and the tenant: permissions are granted per user and tenant.</summary>
+    /// <summary>Whether the user holds the permission in the current workspace (not only the current request's caller).</summary>
+    public async Task<bool> IsGrantedAsync(Guid userId, string permission) =>
+        await _permissionChecker.IsGrantedAsync(CreatePrincipal(userId), permission);
+
     private ClaimsPrincipal CreatePrincipal(Guid userId)
     {
         var identity = new ClaimsIdentity([new Claim(AbpClaimTypes.UserId, userId.ToString())], "Termorai");

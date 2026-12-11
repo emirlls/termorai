@@ -26,6 +26,9 @@ public class ContractDocument : FullAuditedAggregateRoot<Guid>, IMultiTenant
 
     public DateTime? ArchivedAt { get; private set; }
 
+    /// <summary>The department responsible for the contract and its obligations.</summary>
+    public Guid? DepartmentId { get; private set; }
+
     protected ContractDocument()
     {
     }
@@ -82,6 +85,11 @@ public class ContractDocument : FullAuditedAggregateRoot<Guid>, IMultiTenant
 
         Status = DocumentStatus.Archived;
         ArchivedAt = now;
+    }
+
+    public void SetDepartment(Guid? departmentId)
+    {
+        DepartmentId = departmentId;
     }
 
     public void EnsureNotArchived()

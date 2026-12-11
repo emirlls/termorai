@@ -5,6 +5,7 @@ using Termorai.Entities.Documents;
 using Termorai.Managers.Documents;
 using Termorai.Repositories.Conversations;
 using Termorai.Repositories.Extraction;
+using Termorai.Repositories.Obligations;
 using Termorai.Repositories.Processing;
 using Termorai.Repositories.Reviews;
 using Termorai.Repositories.Risks;
@@ -14,7 +15,7 @@ using Volo.Abp.Domain.Repositories;
 namespace Termorai.Documents;
 
 /// <summary>
-/// Removes a document with everything derived from it: text, chunks and vectors, fields, findings, conversations
+/// Removes a document with everything derived from it: text, chunks and vectors, fields, findings, obligations, conversations
 /// about it, reviews and processing history. The files follow once the transaction commits.
 /// </summary>
 public class DocumentPurger : ITransientDependency
@@ -23,6 +24,7 @@ public class DocumentPurger : ITransientDependency
     private readonly IExtractedFieldRepository _extractedFieldRepository;
     private readonly IExtractedClauseRepository _extractedClauseRepository;
     private readonly IRiskFindingRepository _riskFindingRepository;
+    private readonly IObligationRepository _obligationRepository;
     private readonly IReviewTaskRepository _reviewTaskRepository;
     private readonly IVersionChangeReviewRepository _versionChangeReviewRepository;
     private readonly IConversationRepository _conversationRepository;
@@ -35,6 +37,7 @@ public class DocumentPurger : ITransientDependency
         IExtractedFieldRepository extractedFieldRepository,
         IExtractedClauseRepository extractedClauseRepository,
         IRiskFindingRepository riskFindingRepository,
+        IObligationRepository obligationRepository,
         IReviewTaskRepository reviewTaskRepository,
         IVersionChangeReviewRepository versionChangeReviewRepository,
         IConversationRepository conversationRepository,
@@ -47,6 +50,7 @@ public class DocumentPurger : ITransientDependency
         _extractedFieldRepository = extractedFieldRepository;
         _extractedClauseRepository = extractedClauseRepository;
         _riskFindingRepository = riskFindingRepository;
+        _obligationRepository = obligationRepository;
         _reviewTaskRepository = reviewTaskRepository;
         _versionChangeReviewRepository = versionChangeReviewRepository;
         _conversationRepository = conversationRepository;
@@ -61,6 +65,7 @@ public class DocumentPurger : ITransientDependency
         await _extractedFieldRepository.DeleteByDocumentAsync(document.Id, cancellationToken);
         await _extractedClauseRepository.DeleteByDocumentAsync(document.Id, cancellationToken);
         await _riskFindingRepository.DeleteByDocumentAsync(document.Id, cancellationToken);
+        await _obligationRepository.DeleteByDocumentAsync(document.Id, cancellationToken);
         await _versionChangeReviewRepository.DeleteByDocumentAsync(document.Id, cancellationToken);
         await _reviewTaskRepository.DeleteByDocumentAsync(document.Id, cancellationToken);
 

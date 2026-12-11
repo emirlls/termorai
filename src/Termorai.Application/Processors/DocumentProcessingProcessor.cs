@@ -47,6 +47,7 @@ public class DocumentProcessingProcessor : ITransientDependency
     private readonly ContractDocumentManager _contractDocumentManager;
     private readonly ExtractionManager _extractionManager;
     private readonly RiskManager _riskManager;
+    private readonly ObligationSynchronizer _obligationSynchronizer;
     private readonly IDocumentTextExtractor _documentTextExtractor;
     private readonly IEmbeddingProvider _embeddingProvider;
     private readonly IContractExtractionProvider _contractExtractionProvider;
@@ -69,6 +70,7 @@ public class DocumentProcessingProcessor : ITransientDependency
         ContractDocumentManager contractDocumentManager,
         ExtractionManager extractionManager,
         RiskManager riskManager,
+        ObligationSynchronizer obligationSynchronizer,
         IDocumentTextExtractor documentTextExtractor,
         IEmbeddingProvider embeddingProvider,
         IContractExtractionProvider contractExtractionProvider,
@@ -89,6 +91,7 @@ public class DocumentProcessingProcessor : ITransientDependency
         _contractDocumentManager = contractDocumentManager;
         _extractionManager = extractionManager;
         _riskManager = riskManager;
+        _obligationSynchronizer = obligationSynchronizer;
         _documentTextExtractor = documentTextExtractor;
         _embeddingProvider = embeddingProvider;
         _contractExtractionProvider = contractExtractionProvider;
@@ -350,6 +353,7 @@ public class DocumentProcessingProcessor : ITransientDependency
 
             case ProcessingStage.RiskEvaluation:
                 await _riskManager.EvaluateAsync(version, await BuildRiskInputAsync(version, cancellationToken), cancellationToken);
+                await _obligationSynchronizer.SyncAsync(version, cancellationToken);
                 return null;
 
             default:

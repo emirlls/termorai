@@ -37,7 +37,8 @@ public class WorkspaceMapper : ITransientDependency
             user?.FullName,
             membership.Role,
             membership.JoinedAt,
-            membership.IsActive
+            membership.IsActive,
+            membership.DepartmentId
         );
     }
 
