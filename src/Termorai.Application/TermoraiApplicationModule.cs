@@ -73,5 +73,6 @@ public class TermoraiApplicationModule : AbpModule
         await context.AddBackgroundWorkerAsync<AssistantAnswerWorker>();
         await context.AddBackgroundWorkerAsync<DocumentRetentionWorker>();
         await context.AddBackgroundWorkerAsync<NotificationRetentionWorker>();
+        await context.AddBackgroundWorkerAsync<ObligationReminderWorker>();
     }
 }

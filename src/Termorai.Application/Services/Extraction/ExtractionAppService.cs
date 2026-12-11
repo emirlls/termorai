@@ -29,6 +29,7 @@ public class ExtractionAppService : TermoraiAppService, IExtractionAppService
     private readonly IDocumentVersionRepository _documentVersionRepository;
     private readonly CollectionAccessResolver _collectionAccessResolver;
     private readonly RiskReevaluator _riskReevaluator;
+    private readonly ObligationSynchronizer _obligationSynchronizer;
     private readonly AuditManager _auditManager;
     private readonly ExtractionMapper _extractionMapper;
 
@@ -38,6 +39,7 @@ public class ExtractionAppService : TermoraiAppService, IExtractionAppService
         IDocumentVersionRepository documentVersionRepository,
         CollectionAccessResolver collectionAccessResolver,
         RiskReevaluator riskReevaluator,
+        ObligationSynchronizer obligationSynchronizer,
         AuditManager auditManager,
         ExtractionMapper extractionMapper
     )
@@ -47,6 +49,7 @@ public class ExtractionAppService : TermoraiAppService, IExtractionAppService
         _documentVersionRepository = documentVersionRepository;
         _collectionAccessResolver = collectionAccessResolver;
         _riskReevaluator = riskReevaluator;
+        _obligationSynchronizer = obligationSynchronizer;
         _auditManager = auditManager;
         _extractionMapper = extractionMapper;
     }
@@ -100,6 +103,7 @@ public class ExtractionAppService : TermoraiAppService, IExtractionAppService
         await _extractedFieldRepository.UpdateAsync(field, autoSave: true, cancellationToken);
         var version = await _documentVersionRepository.GetAsync(field.DocumentVersionId, cancellationToken: cancellationToken);
         await _riskReevaluator.ReevaluateAsync(version, cancellationToken);
+        await _obligationSynchronizer.SyncAsync(version, cancellationToken);
         await _auditManager.RecordAsync(userId, action, document.CollectionId, document.Id, field.Id, field.FieldKey, cancellationToken);
         return _extractionMapper.ToDto(field);
     }

@@ -16,6 +16,9 @@ public class WorkspaceMembership : FullAuditedAggregateRoot<Guid>, IMultiTenant
     public DateTime JoinedAt { get; private set; }
     public bool IsActive { get; private set; }
 
+    /// <summary>The member's department; a department manager manages this one.</summary>
+    public Guid? DepartmentId { get; private set; }
+
     protected WorkspaceMembership()
     {
     }
@@ -32,6 +35,11 @@ public class WorkspaceMembership : FullAuditedAggregateRoot<Guid>, IMultiTenant
     public void ChangeRole(WorkspaceRole role)
     {
         Role = EnsureValidRole(role);
+    }
+
+    public void SetDepartment(Guid? departmentId)
+    {
+        DepartmentId = departmentId;
     }
 
     public void Deactivate()

@@ -1,9 +1,11 @@
 using Termorai.Entities.Audit;
 using Termorai.Entities.Collections;
 using Termorai.Entities.Conversations;
+using Termorai.Entities.Departments;
 using Termorai.Entities.Documents;
 using Termorai.Entities.Extraction;
 using Termorai.Entities.Notifications;
+using Termorai.Entities.Obligations;
 using Termorai.Entities.Processing;
 using Termorai.Entities.Reviews;
 using Termorai.Entities.Risks;
@@ -36,6 +38,8 @@ public class TermoraiDbContext : AbpDbContext<TermoraiDbContext>, ITermoraiDbCon
     public DbSet<ContractAuditEntry> ContractAuditEntries { get; set; } = default!;
     public DbSet<AiUsageRecord> AiUsageRecords { get; set; } = default!;
     public DbSet<Notification> Notifications { get; set; } = default!;
+    public DbSet<Obligation> Obligations { get; set; } = default!;
+    public DbSet<Department> Departments { get; set; } = default!;
 
     public TermoraiDbContext(DbContextOptions<TermoraiDbContext> options)
         : base(options)

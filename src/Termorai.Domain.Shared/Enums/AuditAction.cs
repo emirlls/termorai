@@ -11,6 +11,7 @@ public enum AuditAction
     DocumentDownloaded = 12,
     DocumentArchived = 13,
     DocumentDeleted = 14,
+    DocumentDepartmentChanged = 15,
     ProcessingRetried = 20,
     FieldConfirmed = 30,
     FieldCorrected = 31,
@@ -25,5 +26,12 @@ public enum AuditAction
     MemberInvited = 60,
     MemberRoleChanged = 61,
     MemberDeactivated = 62,
-    SettingsChanged = 63
+    SettingsChanged = 63,
+    DepartmentChanged = 64,
+    MemberDepartmentChanged = 65,
+    ObligationCreated = 70,
+    ObligationUpdated = 71,
+    ObligationStatusChanged = 72,
+    ObligationAssigned = 73,
+    ObligationDeleted = 74
 }

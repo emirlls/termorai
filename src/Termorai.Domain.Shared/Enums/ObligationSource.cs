@@ -1,0 +1,10 @@
+namespace Termorai.Enums;
+
+public enum ObligationSource
+{
+    /// <summary>Computed from the extracted contract fields; follows them when they change.</summary>
+    Derived = 0,
+
+    /// <summary>Entered by a person.</summary>
+    Manual = 1
+}

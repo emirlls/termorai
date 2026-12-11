@@ -17,4 +17,6 @@ public static class PermissionTypes
     public const string ManageRules = nameof(ManageRules);
     public const string Ask = nameof(Ask);
     public const string Decide = nameof(Decide);
+    public const string Complete = nameof(Complete);
+    public const string Assign = nameof(Assign);
 }

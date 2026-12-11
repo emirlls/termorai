@@ -7,5 +7,11 @@ public enum WorkspaceRole
     ContractManager = 2,
     Reviewer = 3,
     Reader = 4,
-    Auditor = 5
+    Auditor = 5,
+
+    /// <summary>Owns the obligations of the contracts assigned to their department and hands them out inside it.</summary>
+    DepartmentManager = 6,
+
+    /// <summary>Sees and completes the obligations assigned to them; no access to contracts by itself.</summary>
+    Employee = 7
 }

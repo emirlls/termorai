@@ -119,6 +119,22 @@ public static class ExceptionCodes
         public const string CommentLimitReached = $"{CodePrefix}006";
     }
 
+    public static class Obligation
+    {
+        private const string CodePrefix = $"{Prefix}Obligation:";
+        public const string NotFound = $"{CodePrefix}001";
+        public const string InvalidState = $"{CodePrefix}002";
+        public const string DerivedNotEditable = $"{CodePrefix}003";
+    }
+
+    public static class Department
+    {
+        private const string CodePrefix = $"{Prefix}Department:";
+        public const string NotFound = $"{CodePrefix}001";
+        public const string NameTaken = $"{CodePrefix}002";
+        public const string OutsideDepartment = $"{CodePrefix}003";
+    }
+
     public static class Notification
     {
         private const string CodePrefix = $"{Prefix}Notification:";

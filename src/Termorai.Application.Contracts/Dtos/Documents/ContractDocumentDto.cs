@@ -14,5 +14,6 @@ public record ContractDocumentDto(
     Guid OwnerUserId,
     DateTime CreationTime,
     DateTime? LastModificationTime,
-    DateTime? ArchivedAt
+    DateTime? ArchivedAt,
+    Guid? DepartmentId
 );
