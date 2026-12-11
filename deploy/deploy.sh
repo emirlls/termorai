@@ -11,7 +11,8 @@
 #
 # The working tree is shipped as it is (tracked plus untracked, non-ignored files); the image tag and the web
 # release are named after the commit, with -dirty when there are uncommitted changes.
-# Settings: DEPLOY_HOST (required), DEPLOY_PORT, DEPLOY_USER, DEPLOY_KEY, DEPLOY_DOMAIN (first setup only),
+# Settings: DEPLOY_HOST (required), DEPLOY_PORT, DEPLOY_USER, DEPLOY_KEY, DEPLOY_WEB_HOST and DEPLOY_API_HOST
+# (first setup only),
 # WEB_DIR (path of the web client checkout, built with npm into dist/).
 set -euo pipefail
 
@@ -50,7 +51,7 @@ deploy_setup() {
   rm -f "$archive"
   remote "set -e; rm -rf /tmp/termorai-deploy; mkdir -p /tmp/termorai-deploy
     tar -xzf /tmp/termorai-deploy.tar.gz -C /tmp/termorai-deploy
-    sudo DOMAIN='${DEPLOY_DOMAIN:-}' bash /tmp/termorai-deploy/server/app-setup.sh
+    sudo WEB_HOST='${DEPLOY_WEB_HOST:-}' API_HOST='${DEPLOY_API_HOST:-}' bash /tmp/termorai-deploy/server/app-setup.sh
     rm -rf /tmp/termorai-deploy /tmp/termorai-deploy.tar.gz"
 }
 

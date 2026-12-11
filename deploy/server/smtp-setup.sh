@@ -36,7 +36,7 @@ ask port "SMTP port (587; 465 does not work with this sender)" "${port_default:-
 ask user "SMTP user name" "${user_default:-resend}"
 read -rsp "SMTP password / API key (hidden; empty keeps the current one): " password
 echo
-ask from "Sender address (must be on the verified domain)" "${from_default:-noreply@$(current DOMAIN)}"
+ask from "Sender address (must be on the verified domain)" "${from_default:-noreply@$(current WEB_HOST)}"
 
 update SMTP_HOST "$host"
 update SMTP_PORT "$port"

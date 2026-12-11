@@ -35,12 +35,12 @@ services:
     restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: Production
-      App__SelfUrl: https://api.${DOMAIN:?run app-setup.sh first}
-      App__CorsOrigins: https://${DOMAIN}
+      App__SelfUrl: https://${API_HOST:?run app-setup.sh first}
+      App__CorsOrigins: https://${WEB_HOST:?run app-setup.sh first}
       # Password-reset and invitation mails link to the web client.
-      App__ClientUrl: https://${DOMAIN}
+      App__ClientUrl: https://${WEB_HOST}
       App__BehindReverseProxy: "true"
-      AuthServer__Authority: https://api.${DOMAIN}
+      AuthServer__Authority: https://${API_HOST}
       AuthServer__RequireHttpsMetadata: "true"
       AuthServer__UseDevelopmentCertificate: "false"
       AuthServer__CertificatePath: /app/certs/openiddict.pfx

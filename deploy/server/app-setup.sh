@@ -3,7 +3,10 @@
 # contents of deploy/ (deploy.sh setup uploads it and runs this). Every step is idempotent; secrets and keys
 # that already exist are never replaced.
 #
-#   DOMAIN (required the first time)       apex domain, e.g. example.com.tr; kept in .env afterwards
+#   WEB_HOST, API_HOST (required the first time)  host names of the web client and the API, e.g.
+#                                        WEB_HOST=termorai.example.com.tr API_HOST=termorai-api.example.com.tr;
+#                                        kept in .env afterwards. Keep both one level below the Cloudflare zone:
+#                                        the free edge certificate covers *.zone only, not *.*.zone.
 #   /opt/termorai/.env                   generated secrets (0600); SMTP settings are filled in by termorai-smtp
 #   /opt/termorai/compose.yml            deploy/docker-compose.prod.yml
 #   /opt/termorai/secrets/openiddict.pfx token signing/encryption certificate (owned by the API's user)
@@ -25,11 +28,15 @@ log() { printf '\n==> %s\n' "$*"; }
 [[ $EUID -eq 0 ]] || { echo "run as root (sudo)" >&2; exit 1; }
 secret() { openssl rand -hex 24; }
 
-if [[ -z "${DOMAIN:-}" && -f "$APP_DIR/.env" ]]; then
-  DOMAIN="$(grep '^DOMAIN=' "$APP_DIR/.env" | cut -d= -f2- || true)"
-fi
-[[ "${DOMAIN:-}" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] \
-  || { echo "set DOMAIN to the apex domain (for example DOMAIN=example.com.tr)" >&2; exit 1; }
+HOST_NAME='^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$'
+for name in WEB_HOST API_HOST; do
+  if [[ -z "${!name:-}" && -f "$APP_DIR/.env" ]]; then
+    printf -v "$name" '%s' "$(grep "^$name=" "$APP_DIR/.env" | cut -d= -f2- || true)"
+  fi
+  [[ "${!name:-}" =~ $HOST_NAME ]] \
+    || { echo "set WEB_HOST and API_HOST (for example WEB_HOST=termorai.example.com.tr API_HOST=termorai-api.example.com.tr)" >&2; exit 1; }
+done
+[[ "$WEB_HOST" != "$API_HOST" ]] || { echo "WEB_HOST and API_HOST must differ" >&2; exit 1; }
 
 log "Packages"
 DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 install -y -q nginx openssl >/dev/null
@@ -46,12 +53,13 @@ if [[ ! -f "$APP_DIR/.env" ]]; then
   # Hex only: the values end up in connection strings and command lines without any quoting.
   # The admin password also has to satisfy ABP's policy (upper, lower, digit, symbol).
   cat > "$APP_DIR/.env" <<ENV
-DOMAIN=$DOMAIN
+WEB_HOST=$WEB_HOST
+API_HOST=$API_HOST
 POSTGRES_PASSWORD=$(secret)
 OPENIDDICT_CERT_PASSWORD=$(secret)
-ADMIN_EMAIL=admin@$DOMAIN
+ADMIN_EMAIL=admin@$WEB_HOST
 ADMIN_PASSWORD=Tm-$(openssl rand -hex 10)-X9
-MAIL_FROM_ADDRESS=noreply@$DOMAIN
+MAIL_FROM_ADDRESS=noreply@$WEB_HOST
 SMTP_HOST=
 SMTP_PORT=587
 SMTP_USERNAME=
@@ -67,7 +75,9 @@ ENV
   umask 022
   echo "generated; the first admin password is in ADMIN_PASSWORD"
 else
-  grep -q '^DOMAIN=' "$APP_DIR/.env" || echo "DOMAIN=$DOMAIN" >> "$APP_DIR/.env"
+  for name in WEB_HOST API_HOST; do
+    grep -q "^$name=" "$APP_DIR/.env" || echo "$name=${!name}" >> "$APP_DIR/.env"
+  done
   echo "kept the existing file"
 fi
 chmod 600 "$APP_DIR/.env"
@@ -91,8 +101,8 @@ chmod 400 "$APP_DIR/secrets/openiddict.pfx"
 log "Origin TLS key and certificate request"
 install -d -m 755 "$TLS_DIR"
 if [[ ! -f "$TLS_DIR/origin.key" ]]; then
-  openssl req -new -newkey rsa:2048 -nodes -subj "/CN=$DOMAIN" \
-    -addext "subjectAltName=DNS:$DOMAIN,DNS:*.$DOMAIN" \
+  openssl req -new -newkey rsa:2048 -nodes -subj "/CN=$WEB_HOST" \
+    -addext "subjectAltName=DNS:$WEB_HOST,DNS:$API_HOST" \
     -keyout "$TLS_DIR/origin.key" -out "$TLS_DIR/origin.csr" 2>/dev/null
 fi
 chmod 600 "$TLS_DIR/origin.key"
@@ -127,8 +137,8 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 CRON
 chmod 644 /etc/cron.d/termorai
 
-log "nginx ($DOMAIN)"
-render() { sed "s/__DOMAIN__/$DOMAIN/g" "$1" > "$2"; chmod 644 "$2"; }
+log "nginx ($WEB_HOST, $API_HOST)"
+render() { sed -e "s/__WEB_HOST__/$WEB_HOST/g" -e "s/__API_HOST__/$API_HOST/g" "$1" > "$2"; chmod 644 "$2"; }
 render "$HERE/nginx/termorai.conf" /etc/nginx/sites-available/termorai.conf
 render "$HERE/nginx/termorai-tls.conf" /etc/nginx/snippets/termorai-tls.conf
 render "$HERE/nginx/termorai-web-headers.conf" /etc/nginx/snippets/termorai-web-headers.conf
