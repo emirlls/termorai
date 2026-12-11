@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Threading.Tasks;
+using Termorai.AiServices;
 using Termorai.Dtos.Assistant;
 using Termorai.Dtos.Collections;
 using Termorai.Enums;
@@ -34,6 +35,47 @@ public class AssistantTests : TermoraiApplicationTestBase
         citation.DocumentId.ShouldBe(uploaded.Document.Id);
         citation.PageNumber.ShouldNotBeNull();
         AssistantProvider.Requests.Single().Sources.ShouldNotBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_workspace_question_naming_one_contract_is_answered_from_that_contract_only()
+    {
+        await JoinAsync(WorkspaceA, TestUsers.Ayse, WorkspaceRole.ContractManager);
+        using var tenant = InWorkspace(WorkspaceA);
+        using var user = LoginAs(TestUsers.Ayse);
+        TextExtractor.Register("02.pdf", SyntheticContracts.ServiceAgreementV2);
+        var collection = await CreateCollectionAsync();
+        var first = await UploadAsync(collection.Id, "01.pdf", "01-hizmet-sozlesmesi-v1");
+        await UploadAsync(collection.Id, "02.pdf", "02-hizmet-sozlesmesi-v2");
+        await ProcessAllAsync();
+
+        var conversation = await ConversationAppService.CreateAsync(new ConversationCreateDto(
+            ConversationScope.Workspace, null, null, "01 hizmet sözleşmesinde ödeme vadesi kaç gün ve sözleşme kendiliğinden yenileniyor mu?"));
+        await AnswerAllAsync();
+
+        AssistantProvider.Requests.Single().Sources.Select(s => s.DocumentTitle).Distinct().ShouldBe(["01-hizmet-sozlesmesi-v1"]);
+        var answer = (await ConversationAppService.GetAsync(conversation.Conversation.Id)).Messages.Last();
+        answer.Citations.ShouldAllBe(c => c.DocumentId == first.Document.Id);
+    }
+
+    [Fact]
+    public async Task A_workspace_question_naming_no_contract_searches_every_readable_contract()
+    {
+        await JoinAsync(WorkspaceA, TestUsers.Ayse, WorkspaceRole.ContractManager);
+        using var tenant = InWorkspace(WorkspaceA);
+        using var user = LoginAs(TestUsers.Ayse);
+        TextExtractor.Register("02.pdf", SyntheticContracts.ServiceAgreementV2);
+        var collection = await CreateCollectionAsync();
+        await UploadAsync(collection.Id, "01.pdf", "01-hizmet-sozlesmesi-v1");
+        await UploadAsync(collection.Id, "02.pdf", "02-hizmet-sozlesmesi-v2");
+        await ProcessAllAsync();
+
+        await ConversationAppService.CreateAsync(new ConversationCreateDto(
+            ConversationScope.Workspace, null, null, "Hizmet bedeli fatura tarihinden itibaren kaç gün içinde ödenir?"));
+        await AnswerAllAsync();
+
+        AssistantProvider.Requests.Single().Sources.Select(s => s.DocumentTitle).Distinct()
+            .ShouldBe(["01-hizmet-sozlesmesi-v1", "02-hizmet-sozlesmesi-v2"], ignoreOrder: true);
     }
 
     [Fact]

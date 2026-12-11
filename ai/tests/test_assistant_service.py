@@ -58,3 +58,16 @@ def test_characters_of_other_scripts_are_removed_from_the_answer() -> None:
     grounded = ground_answer(answer, {"S1"})
 
     assert grounded.answer == "Bildirim süresi 15 gün [S1]."
+
+
+async def test_passages_of_different_documents_are_kept_apart(make_client) -> None:
+    fake = FakeOllama(ollama_answer({"answer": "90 gün [S1].", "insufficientEvidence": False, "citations": ["S1"]}))
+    service = AssistantService(make_client(fake), 12_000)
+    other = {"label": "S2", "documentTitle": "02 Hizmet Sözleşmesi", "pageNumber": 2, "sectionHeading": "3. Ödeme",
+             "text": "Hizmet bedeli fatura tarihinden itibaren 45 gün içinde ödenir."}
+
+    await service.answer(request(question="Hizmet Sözleşmesi'nde ödeme vadesi nedir?", sources=[*SOURCES, other]))
+
+    system, question = fake.requests[0]["messages"][0]["content"], fake.requests[0]["messages"][-1]["content"]
+    assert "names a document" in system and "per document" in system
+    assert '"document": "Hizmet Sözleşmesi"' in question and '"document": "02 Hizmet Sözleşmesi"' in question

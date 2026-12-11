@@ -142,8 +142,12 @@ public class AssistantAnswerProcessor : ITransientDependency
                 ConversationScope.Collection => await _hybridSearchService.GetSearchableVersionsAsync(scope, conversation.CollectionId, null, cancellationToken),
                 _ => await _hybridSearchService.GetSearchableVersionsAsync(scope, null, null, cancellationToken)
             };
+            // A question that names contracts by title is answered from those alone: similar clauses of other
+            // contracts would otherwise outrank or mix with them.
+            var named = DocumentMention.Mentioned(question, versions, v => v.Title);
+            var searched = named.Count > 0 ? named : versions;
             var search = await _hybridSearchService.SearchAsync(
-                question, SearchMode.Hybrid, versions, ConversationConstants.MaxSources, conversation.TenantId, cancellationToken);
+                question, SearchMode.Hybrid, searched, ConversationConstants.MaxSources, conversation.TenantId, cancellationToken);
             await unitOfWork.CompleteAsync(cancellationToken);
 
             if (search.Chunks.Count == 0)

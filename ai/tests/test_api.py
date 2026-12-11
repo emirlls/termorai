@@ -110,7 +110,7 @@ def test_an_answer_reports_citations_and_evidence(api) -> None:
     })
 
     assert response.status_code == 200
-    assert response.json() == {"model": "qwen3:4b", "promptVersion": "contract-answer-v1", "answer": "15 gün [S1].",
+    assert response.json() == {"model": "qwen3:4b", "promptVersion": "contract-answer-v2", "answer": "15 gün [S1].",
                                "insufficientEvidence": False, "citations": ["S1"]}
 
 
