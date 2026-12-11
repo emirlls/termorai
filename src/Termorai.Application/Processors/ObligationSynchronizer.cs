@@ -35,6 +35,6 @@ public class ObligationSynchronizer : ITransientDependency
     {
         var document = await _contractDocumentRepository.GetAsync(version.DocumentId, cancellationToken: cancellationToken);
         var fields = await _extractedFieldRepository.GetListByVersionAsync(version.Id, cancellationToken);
-        await _obligationManager.SyncDerivedAsync(document, version, fields, DateOnly.FromDateTime(_clock.Now), cancellationToken);
+        await _obligationManager.SyncAsync(document, version, fields, DateOnly.FromDateTime(_clock.Now), cancellationToken);
     }
 }

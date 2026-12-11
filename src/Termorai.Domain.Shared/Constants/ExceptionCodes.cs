@@ -125,6 +125,19 @@ public static class ExceptionCodes
         public const string NotFound = $"{CodePrefix}001";
         public const string InvalidState = $"{CodePrefix}002";
         public const string DerivedNotEditable = $"{CodePrefix}003";
+        public const string AnchorMissing = $"{CodePrefix}004";
+        public const string TooManyAssignees = $"{CodePrefix}005";
+        public const string EvidenceNotFound = $"{CodePrefix}006";
+        public const string EvidenceLimit = $"{CodePrefix}007";
+        public const string EvidenceUnsupported = $"{CodePrefix}008";
+    }
+
+    public static class Holiday
+    {
+        private const string CodePrefix = $"{Prefix}Holiday:";
+        public const string NotFound = $"{CodePrefix}001";
+        public const string DateTaken = $"{CodePrefix}002";
+        public const string Limit = $"{CodePrefix}003";
     }
 
     public static class Department

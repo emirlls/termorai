@@ -121,7 +121,8 @@ public class ObligationTests : TermoraiApplicationTestBase
             var uploaded = await UploadAsync(collection.Id);
             await ProcessAllAsync();
             created = await ObligationAppService.CreateAsync(new ObligationCreateDto(
-                uploaded.Document.Id, "Aylık SLA raporu", "Her ayın 5'ine kadar", Today.AddDays(5), ObligationRecurrence.Monthly, 3, TestUsers.Mehmet.Id));
+                uploaded.Document.Id, "Aylık SLA raporu", "Her ayın 5'ine kadar", Today.AddDays(5), ObligationAnchor.FixedDate, 0,
+                ObligationOffsetUnit.Days, BusinessDayRule.None, ObligationRecurrence.Monthly, 3, [TestUsers.Mehmet.Id]));
         }
 
         using (LoginAs(TestUsers.Mehmet))

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Termorai.Dtos.Obligations;
 using Termorai.Entities.Obligations;
 using Volo.Abp.DependencyInjection;
@@ -7,7 +9,13 @@ namespace Termorai.Profiles.Obligations;
 
 public class ObligationMapper : ITransientDependency
 {
-    public ObligationDto ToDto(Obligation obligation, string? documentTitle, Guid? departmentId, DateOnly today)
+    public ObligationDto ToDto(
+        Obligation obligation,
+        string? documentTitle,
+        Guid? departmentId,
+        DateOnly today,
+        IEnumerable<ObligationEvidence>? evidence = null
+    )
     {
         return new ObligationDto(
             obligation.Id,
@@ -18,20 +26,29 @@ public class ObligationMapper : ITransientDependency
             obligation.Source,
             obligation.Title,
             obligation.Description,
+            obligation.ScheduledDate,
             obligation.DueDate,
             obligation.DueDate.DayNumber - today.DayNumber,
             obligation.IsOverdue(today),
+            obligation.BusinessDayRule,
+            obligation.Anchor,
+            obligation.OffsetValue,
+            obligation.OffsetUnit,
             obligation.Recurrence,
             obligation.ReminderDaysBefore,
             obligation.Status,
-            obligation.AssigneeUserId,
+            obligation.AssigneeUserIds,
             obligation.SourceFieldKeyList,
             obligation.IsHumanVerified,
             obligation.CompletedByUserId,
             obligation.CompletedAt,
             obligation.CompletionNote,
             obligation.CreationTime,
-            departmentId
+            departmentId,
+            (evidence ?? []).Select(ToDto).ToList()
         );
     }
+
+    public ObligationEvidenceDto ToDto(ObligationEvidence evidence) =>
+        new(evidence.Id, evidence.FileName, evidence.ContentType, evidence.Size, evidence.UploadedByUserId, evidence.CreationTime);
 }

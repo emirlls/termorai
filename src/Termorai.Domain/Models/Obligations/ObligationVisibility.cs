@@ -13,6 +13,6 @@ public sealed record ObligationVisibility(CollectionAccessScope Scope, Guid User
 {
     public bool Allows(ContractDocument document, Obligation obligation) =>
         Scope.Allows(document.CollectionId)
-        || obligation.AssigneeUserId == UserId
+        || obligation.IsAssignedTo(UserId)
         || (ManagedDepartmentId is { } department && document.DepartmentId == department);
 }

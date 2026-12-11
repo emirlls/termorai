@@ -5,6 +5,7 @@ using Termorai.Entities.Documents;
 using Termorai.Managers.Documents;
 using Termorai.Repositories.Conversations;
 using Termorai.Repositories.Extraction;
+using Termorai.Managers.Obligations;
 using Termorai.Repositories.Obligations;
 using Termorai.Repositories.Processing;
 using Termorai.Repositories.Reviews;
@@ -31,6 +32,7 @@ public class DocumentPurger : ITransientDependency
     private readonly IConversationMessageRepository _conversationMessageRepository;
     private readonly IDocumentProcessingRunRepository _documentProcessingRunRepository;
     private readonly ContractDocumentManager _contractDocumentManager;
+    private readonly ObligationEvidenceManager _obligationEvidenceManager;
 
     public DocumentPurger(
         IDocumentChunkRepository documentChunkRepository,
@@ -43,7 +45,8 @@ public class DocumentPurger : ITransientDependency
         IConversationRepository conversationRepository,
         IConversationMessageRepository conversationMessageRepository,
         IDocumentProcessingRunRepository documentProcessingRunRepository,
-        ContractDocumentManager contractDocumentManager
+        ContractDocumentManager contractDocumentManager,
+        ObligationEvidenceManager obligationEvidenceManager
     )
     {
         _documentChunkRepository = documentChunkRepository;
@@ -57,6 +60,7 @@ public class DocumentPurger : ITransientDependency
         _conversationMessageRepository = conversationMessageRepository;
         _documentProcessingRunRepository = documentProcessingRunRepository;
         _contractDocumentManager = contractDocumentManager;
+        _obligationEvidenceManager = obligationEvidenceManager;
     }
 
     public async Task PurgeAsync(ContractDocument document, CancellationToken cancellationToken = default)
@@ -65,6 +69,7 @@ public class DocumentPurger : ITransientDependency
         await _extractedFieldRepository.DeleteByDocumentAsync(document.Id, cancellationToken);
         await _extractedClauseRepository.DeleteByDocumentAsync(document.Id, cancellationToken);
         await _riskFindingRepository.DeleteByDocumentAsync(document.Id, cancellationToken);
+        await _obligationEvidenceManager.DeleteByDocumentAsync(document.Id, cancellationToken);
         await _obligationRepository.DeleteByDocumentAsync(document.Id, cancellationToken);
         await _versionChangeReviewRepository.DeleteByDocumentAsync(document.Id, cancellationToken);
         await _reviewTaskRepository.DeleteByDocumentAsync(document.Id, cancellationToken);

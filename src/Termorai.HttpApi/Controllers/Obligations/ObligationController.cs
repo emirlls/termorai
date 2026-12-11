@@ -8,6 +8,7 @@ using Termorai.Dtos.Obligations;
 using Termorai.Permissions.Obligations;
 using Termorai.Services.Obligations;
 using Volo.Abp;
+using Volo.Abp.Content;
 using Volo.Abp.Application.Dtos;
 
 namespace Termorai.Controllers.Obligations;
@@ -62,4 +63,20 @@ public class ObligationController : TermoraiController, IObligationAppService
     [Authorize(ObligationPermissions.Manage)]
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
         => await _obligationAppService.DeleteAsync(id, cancellationToken);
+
+    /// <summary>Attaches a file (PDF, DOCX, PNG or JPEG) as multipart form field <c>file</c>.</summary>
+    [HttpPost("obligations/{id:guid}/evidence")]
+    [Consumes("multipart/form-data")]
+    [Authorize(ObligationPermissions.Complete)]
+    public async Task<ObligationEvidenceDto> AddEvidenceAsync(Guid id, [FromForm] ObligationEvidenceUploadDto input, CancellationToken cancellationToken = default)
+        => await _obligationAppService.AddEvidenceAsync(id, input, cancellationToken);
+
+    [HttpGet("obligations/{id:guid}/evidence/{evidenceId:guid}/file")]
+    public async Task<IRemoteStreamContent> GetEvidenceFileAsync(Guid id, Guid evidenceId, CancellationToken cancellationToken = default)
+        => await _obligationAppService.GetEvidenceFileAsync(id, evidenceId, cancellationToken);
+
+    [HttpDelete("obligations/{id:guid}/evidence/{evidenceId:guid}")]
+    [Authorize(ObligationPermissions.Complete)]
+    public async Task DeleteEvidenceAsync(Guid id, Guid evidenceId, CancellationToken cancellationToken = default)
+        => await _obligationAppService.DeleteEvidenceAsync(id, evidenceId, cancellationToken);
 }

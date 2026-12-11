@@ -20,8 +20,8 @@ namespace Termorai.Obligations;
 
 /// <summary>
 /// Reminds of the open obligations of the current workspace once per due date: "due soon" inside the lead time and
-/// "overdue" after it. The assignee is reminded, or the document owner when nobody is assigned; someone who left the
-/// workspace is not. A failed mail is logged and does not stop the in-app notification or the other reminders.
+/// "overdue" after it. Every assignee is reminded, or the document owner when nobody is assigned; someone who left
+/// the workspace is not. A failed mail is logged and does not stop the in-app notification or the other reminders.
 /// </summary>
 public class ObligationReminder : ITransientDependency
 {
@@ -66,9 +66,11 @@ public class ObligationReminder : ITransientDependency
         var documentIds = candidates.Select(o => o.DocumentId).Distinct().ToList();
         var documents = (await _contractDocumentRepository.GetListAsync(d => documentIds.Contains(d.Id), cancellationToken: cancellationToken))
             .ToDictionary(d => d.Id);
-        var recipients = candidates.ToDictionary(o => o.Id, o => o.AssigneeUserId ?? documents.GetValueOrDefault(o.DocumentId)?.OwnerUserId);
+        var recipients = candidates.ToDictionary(o => o.Id, o => o.Assignees.Count > 0
+            ? o.AssigneeUserIds
+            : documents.GetValueOrDefault(o.DocumentId)?.OwnerUserId is { } owner ? [owner] : []);
         var active = (await _workspaceMembershipRepository.GetActiveUserIdsAsync(
-            recipients.Values.OfType<Guid>().Distinct().ToList(), cancellationToken)).ToHashSet();
+            recipients.Values.SelectMany(ids => ids).Distinct().ToList(), cancellationToken)).ToHashSet();
 
         var sent = 0;
         foreach (var obligation in candidates)
@@ -83,13 +85,16 @@ public class ObligationReminder : ITransientDependency
                 obligation.MarkReminded();
             }
 
-            if (recipients[obligation.Id] is not { } userId || !active.Contains(userId) || !documents.TryGetValue(obligation.DocumentId, out var document))
+            if (!documents.TryGetValue(obligation.DocumentId, out var document))
             {
                 continue;
             }
 
-            await NotifyAsync(obligation, userId, document.Title, overdue, cancellationToken);
-            sent++;
+            foreach (var userId in recipients[obligation.Id].Where(active.Contains))
+            {
+                await NotifyAsync(obligation, userId, document.Title, overdue, cancellationToken);
+                sent++;
+            }
         }
 
         await _obligationRepository.UpdateManyAsync(candidates, autoSave: true, cancellationToken);

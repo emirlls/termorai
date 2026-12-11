@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Termorai.Dtos.Obligations;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Application.Services;
+using Volo.Abp.Content;
 
 namespace Termorai.Services.Obligations;
 
@@ -28,4 +29,12 @@ public interface IObligationAppService : IApplicationService
 
     /// <summary>Deletes a manual obligation; derived ones follow the contract fields.</summary>
     Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>Attaches a file showing the obligation was met.</summary>
+    Task<ObligationEvidenceDto> AddEvidenceAsync(Guid id, ObligationEvidenceUploadDto input, CancellationToken cancellationToken = default);
+
+    Task<IRemoteStreamContent> GetEvidenceFileAsync(Guid id, Guid evidenceId, CancellationToken cancellationToken = default);
+
+    /// <summary>The uploader or someone who manages obligations removes a file.</summary>
+    Task DeleteEvidenceAsync(Guid id, Guid evidenceId, CancellationToken cancellationToken = default);
 }

@@ -6,8 +6,10 @@ namespace Termorai.Dtos.Obligations;
 
 /// <summary>
 /// A contract deadline. <see cref="Title"/> is empty for derived obligations; the client names them by
-/// <see cref="Kind"/>. <see cref="DaysLeft"/> is negative once the due date has passed. <see cref="DepartmentId"/> is the
-/// department of the contract.
+/// <see cref="Kind"/>. <see cref="DueDate"/> is <see cref="ScheduledDate"/> moved off weekends and holidays by
+/// <see cref="BusinessDayRule"/>; <see cref="DaysLeft"/> is negative once it has passed. A relative obligation is
+/// counted from the contract date <see cref="Anchor"/> by the signed <see cref="OffsetValue"/>. <see cref="DepartmentId"/>
+/// is the department of the contract.
 /// </summary>
 public record ObligationDto(
     Guid Id,
@@ -18,18 +20,24 @@ public record ObligationDto(
     ObligationSource Source,
     string? Title,
     string? Description,
+    DateOnly ScheduledDate,
     DateOnly DueDate,
     int DaysLeft,
     bool IsOverdue,
+    BusinessDayRule BusinessDayRule,
+    ObligationAnchor Anchor,
+    int OffsetValue,
+    ObligationOffsetUnit OffsetUnit,
     ObligationRecurrence Recurrence,
     int ReminderDaysBefore,
     ObligationStatus Status,
-    Guid? AssigneeUserId,
+    IReadOnlyList<Guid> AssigneeUserIds,
     IReadOnlyList<string> SourceFieldKeys,
     bool IsHumanVerified,
     Guid? CompletedByUserId,
     DateTime? CompletedAt,
     string? CompletionNote,
     DateTime CreationTime,
-    Guid? DepartmentId
+    Guid? DepartmentId,
+    IReadOnlyList<ObligationEvidenceDto> Evidence
 );

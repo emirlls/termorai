@@ -18,6 +18,9 @@ public class ObligationConfiguration : IEntityTypeConfiguration<Obligation>
         builder.Property(o => o.Kind).HasConversion<string>().HasMaxLength(ObligationConstants.EnumMaxLength).IsRequired();
         builder.Property(o => o.Source).HasConversion<string>().HasMaxLength(ObligationConstants.EnumMaxLength).IsRequired();
         builder.Property(o => o.Status).HasConversion<string>().HasMaxLength(ObligationConstants.EnumMaxLength).IsRequired();
+        builder.Property(o => o.BusinessDayRule).HasConversion<string>().HasMaxLength(ObligationConstants.EnumMaxLength).IsRequired();
+        builder.Property(o => o.Anchor).HasConversion<string>().HasMaxLength(ObligationConstants.EnumMaxLength).IsRequired();
+        builder.Property(o => o.OffsetUnit).HasConversion<string>().HasMaxLength(ObligationConstants.EnumMaxLength).IsRequired();
         builder.Property(o => o.Recurrence).HasConversion<string>().HasMaxLength(ObligationConstants.EnumMaxLength).IsRequired();
         builder.Property(o => o.Title).HasMaxLength(ObligationConstants.TitleMaxLength);
         builder.Property(o => o.Description).HasMaxLength(ObligationConstants.DescriptionMaxLength);
@@ -25,11 +28,24 @@ public class ObligationConfiguration : IEntityTypeConfiguration<Obligation>
         builder.Property(o => o.SourceFieldKeys).HasMaxLength(ObligationConstants.SourceFieldKeysMaxLength);
         builder.Ignore(o => o.IsDerived);
         builder.Ignore(o => o.SourceFieldKeyList);
+        builder.Ignore(o => o.Schedule);
+        builder.Ignore(o => o.AssigneeUserIds);
+
+        builder.OwnsMany(o => o.Assignees, assignee =>
+        {
+            assignee.ToTable(TermoraiDbProperties.DbTablePrefix + DatabaseConstants.Tables.ObligationAssignees, TermoraiDbProperties.DbSchema);
+            assignee.WithOwner().HasForeignKey(a => a.ObligationId);
+            // A generated key: a new assignee of a loaded obligation is then inserted, not taken for an existing row.
+            assignee.Property<int>("Id").ValueGeneratedOnAdd();
+            assignee.HasKey("Id");
+            assignee.HasIndex(a => new { a.ObligationId, a.UserId }).IsUnique();
+            assignee.HasIndex(a => a.UserId);
+        });
+        builder.Navigation(o => o.Assignees).HasField("_assignees").UsePropertyAccessMode(PropertyAccessMode.Field);
 
         builder.HasOne<ContractDocument>().WithMany().HasForeignKey(o => o.DocumentId).OnDelete(DeleteBehavior.Cascade);
 
         builder.HasIndex(o => o.DocumentId);
         builder.HasIndex(o => new { o.TenantId, o.Status, o.DueDate });
-        builder.HasIndex(o => new { o.TenantId, o.AssigneeUserId, o.Status });
     }
 }

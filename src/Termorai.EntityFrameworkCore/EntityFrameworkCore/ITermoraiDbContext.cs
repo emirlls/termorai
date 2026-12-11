@@ -2,6 +2,7 @@ using Termorai.Entities.Audit;
 using Termorai.Entities.Collections;
 using Termorai.Entities.Conversations;
 using Termorai.Entities.Departments;
+using Termorai.Entities.Holidays;
 using Termorai.Entities.Documents;
 using Termorai.Entities.Extraction;
 using Termorai.Entities.Notifications;
@@ -44,4 +45,6 @@ public interface ITermoraiDbContext : IEfCoreDbContext
     DbSet<Notification> Notifications { get; }
     DbSet<Obligation> Obligations { get; }
     DbSet<Department> Departments { get; }
+    DbSet<ObligationEvidence> ObligationEvidence { get; }
+    DbSet<Holiday> Holidays { get; }
 }

@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using Termorai.Calendars;
 using Termorai.Constants;
 using Termorai.Enums;
 using Termorai.Extensions;
+using Termorai.Models.Obligations;
 using Volo.Abp;
 using Volo.Abp.Domain.Entities.Auditing;
 using Volo.Abp.MultiTenancy;
@@ -28,11 +31,31 @@ public class Obligation : AuditedAggregateRoot<Guid>, IMultiTenant
     public string? Title { get; private set; }
 
     public string? Description { get; private set; }
+
+    /// <summary>The date the rules or the person gave, before <see cref="BusinessDayRule"/> moves it.</summary>
+    public DateOnly ScheduledDate { get; private set; }
+
+    /// <summary>The date to meet: <see cref="ScheduledDate"/> moved off weekends and holidays when the rule says so.</summary>
     public DateOnly DueDate { get; private set; }
+
+    public BusinessDayRule BusinessDayRule { get; private set; }
+
+    /// <summary>What a manual obligation's date is counted from; <see cref="ObligationAnchor.FixedDate"/> otherwise.</summary>
+    public ObligationAnchor Anchor { get; private set; }
+
+    /// <summary>Signed offset from the anchor in <see cref="OffsetUnit"/>; negative is before it.</summary>
+    public int OffsetValue { get; private set; }
+
+    public ObligationOffsetUnit OffsetUnit { get; private set; }
+
     public ObligationRecurrence Recurrence { get; private set; }
     public int ReminderDaysBefore { get; private set; }
     public ObligationStatus Status { get; private set; }
-    public Guid? AssigneeUserId { get; private set; }
+
+    private readonly List<ObligationAssignee> _assignees = [];
+
+    /// <summary>The people responsible; nobody means the contract owner.</summary>
+    public IReadOnlyCollection<ObligationAssignee> Assignees => _assignees;
 
     /// <summary>Comma-separated field keys a derived obligation was computed from.</summary>
     public string? SourceFieldKeys { get; private set; }
@@ -61,6 +84,7 @@ public class Obligation : AuditedAggregateRoot<Guid>, IMultiTenant
         DocumentId = Check.NotDefaultOrNull<Guid>(documentId, nameof(documentId));
         Kind = kind;
         Source = source;
+        ScheduledDate = dueDate;
         DueDate = dueDate;
         ReminderDaysBefore = CheckReminderDays(reminderDaysBefore);
         Status = ObligationStatus.Open;
@@ -91,19 +115,24 @@ public class Obligation : AuditedAggregateRoot<Guid>, IMultiTenant
         };
     }
 
+    /// <param name="scheduledDate">The fixed date, or what <paramref name="schedule"/> gave from the contract.</param>
     public static Obligation CreateManual(
         Guid id,
         Guid tenantId,
         Guid documentId,
         string title,
         string? description,
-        DateOnly dueDate,
+        ObligationSchedule schedule,
+        DateOnly scheduledDate,
+        BusinessDayRule businessDayRule,
         ObligationRecurrence recurrence,
-        int reminderDaysBefore
+        int reminderDaysBefore,
+        WorkCalendar calendar
     )
     {
-        var obligation = new Obligation(id, tenantId, documentId, ObligationKind.Custom, ObligationSource.Manual, dueDate, reminderDaysBefore);
-        obligation.SetDetails(title, description, dueDate, recurrence);
+        var obligation = new Obligation(id, tenantId, documentId, ObligationKind.Custom, ObligationSource.Manual, scheduledDate, reminderDaysBefore);
+        obligation.SetDetails(title, description, recurrence);
+        obligation.Reschedule(schedule, scheduledDate, businessDayRule, calendar);
         return obligation;
     }
 
@@ -113,23 +142,34 @@ public class Obligation : AuditedAggregateRoot<Guid>, IMultiTenant
 
     public IReadOnlyList<string> SourceFieldKeyList => SourceFieldKeys?.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? [];
 
+    public ObligationSchedule Schedule => new(Anchor, OffsetValue, OffsetUnit);
+
+    public bool IsAssignedTo(Guid userId) => _assignees.Any(a => a.UserId == userId);
+
+    public IReadOnlyList<Guid> AssigneeUserIds => _assignees.Select(a => a.UserId).ToList();
+
     /// <summary>
     /// The fields of a newer version or a reviewed field gave a result. A new due date is a new deadline: it is
     /// reminded again and, when it had been completed or dismissed, opened again.
     /// </summary>
-    public void ApplyDerived(Guid documentVersionId, DateOnly dueDate, IReadOnlyCollection<string> sourceFieldKeys, bool isHumanVerified)
+    public void ApplyDerived(
+        Guid documentVersionId,
+        DateOnly scheduledDate,
+        IReadOnlyCollection<string> sourceFieldKeys,
+        bool isHumanVerified,
+        WorkCalendar calendar
+    )
     {
         EnsureDerived();
         DocumentVersionId = documentVersionId;
         SourceFieldKeys = JoinKeys(sourceFieldKeys);
         IsHumanVerified = isHumanVerified;
-        if (dueDate == DueDate)
+        ScheduledDate = scheduledDate;
+        if (!ApplyDueDate(calendar.Adjust(scheduledDate, BusinessDayRule)))
         {
             return;
         }
 
-        DueDate = dueDate;
-        ResetReminders();
         if (Status != ObligationStatus.Open)
         {
             Status = ObligationStatus.Open;
@@ -137,12 +177,27 @@ public class Obligation : AuditedAggregateRoot<Guid>, IMultiTenant
         }
     }
 
-    /// <summary>Title, due date and recurrence belong to manual obligations; the reminder and description to both.</summary>
-    public void Update(string? title, string? description, DateOnly? dueDate, ObligationRecurrence? recurrence, int reminderDaysBefore)
+    /// <summary>
+    /// The contract date a relative obligation is counted from changed. Only an open one follows it: a completed
+    /// obligation keeps the date it was completed for.
+    /// </summary>
+    public void ApplyAnchor(DateOnly anchorValue, WorkCalendar calendar)
+    {
+        if (IsDerived || !Schedule.IsRelative || Status != ObligationStatus.Open)
+        {
+            return;
+        }
+
+        ScheduledDate = Schedule.Resolve(anchorValue, calendar);
+        ApplyDueDate(calendar.Adjust(ScheduledDate, BusinessDayRule));
+    }
+
+    /// <summary>Title and recurrence belong to manual obligations; the reminder and description to both.</summary>
+    public void Update(string? title, string? description, ObligationRecurrence? recurrence, int reminderDaysBefore)
     {
         if (IsDerived)
         {
-            if (title is not null || recurrence is not null || (dueDate is { } date && date != DueDate))
+            if (title is not null || recurrence is not null)
             {
                 throw new BusinessException(ExceptionCodes.Obligation.DerivedNotEditable);
             }
@@ -151,7 +206,8 @@ public class Obligation : AuditedAggregateRoot<Guid>, IMultiTenant
         }
         else
         {
-            SetDetails(title ?? Title!, description, dueDate ?? DueDate, recurrence ?? Recurrence);
+            // The caller reschedules a manual obligation right after, which checks recurrence and schedule together.
+            SetDetails(title ?? Title!, description, recurrence ?? Recurrence);
         }
 
         if (reminderDaysBefore != ReminderDaysBefore)
@@ -161,19 +217,67 @@ public class Obligation : AuditedAggregateRoot<Guid>, IMultiTenant
         }
     }
 
-    public void Assign(Guid? assigneeUserId)
+    /// <summary>A manual obligation's date: fixed, or counted from a contract date (then it does not recur).</summary>
+    public void Reschedule(ObligationSchedule schedule, DateOnly scheduledDate, BusinessDayRule businessDayRule, WorkCalendar calendar)
     {
-        if (assigneeUserId == AssigneeUserId)
+        if (IsDerived)
         {
-            return;
+            throw new BusinessException(ExceptionCodes.Obligation.DerivedNotEditable);
         }
 
-        AssigneeUserId = assigneeUserId;
+        if (!Enum.IsDefined(schedule.Anchor) || !Enum.IsDefined(schedule.Unit)
+            || Math.Abs(schedule.Offset) > ObligationConstants.MaxOffset)
+        {
+            throw new ArgumentOutOfRangeException(nameof(schedule));
+        }
+
+        Anchor = schedule.Anchor;
+        OffsetValue = schedule.IsRelative ? schedule.Offset : 0;
+        OffsetUnit = schedule.IsRelative ? schedule.Unit : ObligationOffsetUnit.Days;
+        EnsureRecurrenceFitsSchedule();
+        ScheduledDate = scheduledDate;
+        BusinessDayRule = CheckRule(businessDayRule);
+        ApplyDueDate(calendar.Adjust(scheduledDate, BusinessDayRule));
+    }
+
+    /// <summary>Derived obligations keep their date but may be kept to business days too.</summary>
+    public void ChangeBusinessDayRule(BusinessDayRule businessDayRule, WorkCalendar calendar)
+    {
+        BusinessDayRule = CheckRule(businessDayRule);
+        Realign(calendar);
+    }
+
+    /// <summary>The holidays changed: an open obligation kept to business days may move.</summary>
+    public bool Realign(WorkCalendar calendar) =>
+        Status == ObligationStatus.Open && ApplyDueDate(calendar.Adjust(ScheduledDate, BusinessDayRule));
+
+    /// <returns>Whether the assignees changed; new assignees are reminded again.</returns>
+    public bool SetAssignees(IReadOnlyCollection<Guid> userIds)
+    {
+        var wanted = userIds.Distinct().ToList();
+        if (wanted.Count > ObligationConstants.MaxAssignees)
+        {
+            throw new BusinessException(ExceptionCodes.Obligation.TooManyAssignees)
+                .WithData(ExceptionDataKeys.Max, ObligationConstants.MaxAssignees);
+        }
+
+        if (wanted.ToHashSet().SetEquals(_assignees.Select(a => a.UserId)))
+        {
+            return false;
+        }
+
+        _assignees.RemoveAll(a => !wanted.Contains(a.UserId));
+        foreach (var userId in wanted.Where(id => !IsAssignedTo(id)))
+        {
+            _assignees.Add(new ObligationAssignee(Id, userId));
+        }
+
         ResetReminders();
+        return true;
     }
 
     /// <summary>A recurring obligation moves on to its next due date and stays open; the completion is kept.</summary>
-    public void Complete(Guid userId, string? note, DateTime now)
+    public void Complete(Guid userId, string? note, DateTime now, WorkCalendar calendar)
     {
         EnsureOpen();
         CompletedByUserId = userId;
@@ -185,8 +289,8 @@ public class Obligation : AuditedAggregateRoot<Guid>, IMultiTenant
             return;
         }
 
-        DueDate = NextDueDate(DueDate, Recurrence);
-        ResetReminders();
+        ScheduledDate = NextDueDate(ScheduledDate, Recurrence);
+        ApplyDueDate(calendar.Adjust(ScheduledDate, BusinessDayRule));
     }
 
     public void Dismiss(Guid userId, string? note, DateTime now)
@@ -231,17 +335,37 @@ public class Obligation : AuditedAggregateRoot<Guid>, IMultiTenant
         _ => dueDate
     };
 
-    private void SetDetails(string title, string? description, DateOnly dueDate, ObligationRecurrence recurrence)
+    private void SetDetails(string title, string? description, ObligationRecurrence recurrence)
     {
         Title = Check.NotNullOrWhiteSpace(title, nameof(title), ObligationConstants.TitleMaxLength).Trim();
         Description = Check.Length(description.TrimToNull(), nameof(description), ObligationConstants.DescriptionMaxLength);
         Recurrence = Enum.IsDefined(recurrence) ? recurrence : throw new ArgumentOutOfRangeException(nameof(recurrence));
-        if (dueDate != DueDate)
+    }
+
+    /// <returns>Whether the due date changed; a new due date is reminded again.</returns>
+    private bool ApplyDueDate(DateOnly dueDate)
+    {
+        if (dueDate == DueDate)
         {
-            DueDate = dueDate;
-            ResetReminders();
+            return false;
+        }
+
+        DueDate = dueDate;
+        ResetReminders();
+        return true;
+    }
+
+    /// <summary>A relative date follows the contract; a recurrence would be reset to its first date by every field change.</summary>
+    private void EnsureRecurrenceFitsSchedule()
+    {
+        if (Anchor != ObligationAnchor.FixedDate && Recurrence != ObligationRecurrence.None)
+        {
+            throw new BusinessException(ExceptionCodes.Obligation.InvalidState);
         }
     }
+
+    private static BusinessDayRule CheckRule(BusinessDayRule rule) =>
+        Enum.IsDefined(rule) ? rule : throw new ArgumentOutOfRangeException(nameof(rule));
 
     private void EnsureDerived()
     {

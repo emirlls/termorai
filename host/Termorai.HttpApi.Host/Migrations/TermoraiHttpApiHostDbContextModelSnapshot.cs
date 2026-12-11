@@ -1023,6 +1023,56 @@ namespace Termorai.Migrations
                     b.ToTable("extracted_fields", "termorai");
                 });
 
+            modelBuilder.Entity("Termorai.Entities.Holidays.Holiday", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("concurrency_stamp");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creation_time");
+
+                    b.Property<Guid?>("CreatorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("creator_id");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<string>("ExtraProperties")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("extra_properties");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_holidays");
+
+                    b.HasIndex("TenantId", "Date")
+                        .IsUnique()
+                        .HasDatabaseName("ix_holidays_tenant_id_date");
+
+                    b.ToTable("holidays", "termorai");
+                });
+
             modelBuilder.Entity("Termorai.Entities.Notifications.Notification", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1091,9 +1141,17 @@ namespace Termorai.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<Guid?>("AssigneeUserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("assignee_user_id");
+                    b.Property<string>("Anchor")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("anchor");
+
+                    b.Property<string>("BusinessDayRule")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("business_day_rule");
 
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1163,6 +1221,16 @@ namespace Termorai.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("last_modifier_id");
 
+                    b.Property<string>("OffsetUnit")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("offset_unit");
+
+                    b.Property<int>("OffsetValue")
+                        .HasColumnType("integer")
+                        .HasColumnName("offset_value");
+
                     b.Property<DateOnly?>("OverdueNotifiedForDueDate")
                         .HasColumnType("date")
                         .HasColumnName("overdue_notified_for_due_date");
@@ -1180,6 +1248,10 @@ namespace Termorai.Migrations
                     b.Property<int>("ReminderDaysBefore")
                         .HasColumnType("integer")
                         .HasColumnName("reminder_days_before");
+
+                    b.Property<DateOnly>("ScheduledDate")
+                        .HasColumnType("date")
+                        .HasColumnName("scheduled_date");
 
                     b.Property<string>("Source")
                         .IsRequired()
@@ -1213,13 +1285,86 @@ namespace Termorai.Migrations
                     b.HasIndex("DocumentId")
                         .HasDatabaseName("ix_obligations_document_id");
 
-                    b.HasIndex("TenantId", "AssigneeUserId", "Status")
-                        .HasDatabaseName("ix_obligations_tenant_id_assignee_user_id_status");
-
                     b.HasIndex("TenantId", "Status", "DueDate")
                         .HasDatabaseName("ix_obligations_tenant_id_status_due_date");
 
                     b.ToTable("obligations", "termorai");
+                });
+
+            modelBuilder.Entity("Termorai.Entities.Obligations.ObligationEvidence", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("BlobName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("blob_name");
+
+                    b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("concurrency_stamp");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creation_time");
+
+                    b.Property<Guid?>("CreatorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("creator_id");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<string>("ExtraProperties")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("extra_properties");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("file_name");
+
+                    b.Property<Guid>("ObligationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("obligation_id");
+
+                    b.Property<long>("Size")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("UploadedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("uploaded_by_user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_obligation_evidence");
+
+                    b.HasIndex("DocumentId")
+                        .HasDatabaseName("ix_obligation_evidence_document_id");
+
+                    b.HasIndex("ObligationId")
+                        .HasDatabaseName("ix_obligation_evidence_obligation_id");
+
+                    b.ToTable("obligation_evidence", "termorai");
                 });
 
             modelBuilder.Entity("Termorai.Entities.Processing.DocumentChunk", b =>
@@ -3969,6 +4114,52 @@ namespace Termorai.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_obligations_contract_documents_document_id");
+
+                    b.OwnsMany("Termorai.Entities.Obligations.ObligationAssignee", "Assignees", b1 =>
+                        {
+                            b1.Property<int>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("integer")
+                                .HasColumnName("id");
+
+                            NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b1.Property<int>("Id"));
+
+                            b1.Property<Guid>("ObligationId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("obligation_id");
+
+                            b1.Property<Guid>("UserId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("user_id");
+
+                            b1.HasKey("Id")
+                                .HasName("pk_obligation_assignees");
+
+                            b1.HasIndex("UserId")
+                                .HasDatabaseName("ix_obligation_assignees_user_id");
+
+                            b1.HasIndex("ObligationId", "UserId")
+                                .IsUnique()
+                                .HasDatabaseName("ix_obligation_assignees_obligation_id_user_id");
+
+                            b1.ToTable("obligation_assignees", "termorai");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ObligationId")
+                                .HasConstraintName("fk_obligation_assignees_obligations_obligation_id");
+                        });
+
+                    b.Navigation("Assignees");
+                });
+
+            modelBuilder.Entity("Termorai.Entities.Obligations.ObligationEvidence", b =>
+                {
+                    b.HasOne("Termorai.Entities.Obligations.Obligation", null)
+                        .WithMany()
+                        .HasForeignKey("ObligationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_obligation_evidence_obligations_obligation_id");
                 });
 
             modelBuilder.Entity("Termorai.Entities.Processing.DocumentChunk", b =>
