@@ -12,5 +12,6 @@ public sealed record ObligationFilter(
     DateOnly? DueFrom = null,
     DateOnly? DueTo = null,
     DateOnly? OverdueBefore = null,
-    Guid? DepartmentId = null
+    Guid? DepartmentId = null,
+    bool PendingChangeOnly = false
 );

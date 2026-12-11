@@ -40,5 +40,7 @@ public enum AuditAction
     ObligationProposalApproved = 77,
     ObligationProposalRejected = 78,
     ObligationProposalFlagged = 79,
-    ObligationProposalEdited = 80
+    ObligationProposalEdited = 80,
+    ObligationChangeAccepted = 81,
+    ObligationChangeDeclined = 82
 }

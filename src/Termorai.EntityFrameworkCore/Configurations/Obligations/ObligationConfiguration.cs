@@ -31,6 +31,9 @@ public class ObligationConfiguration : IEntityTypeConfiguration<Obligation>
         builder.Property(o => o.ResponsibleParty).HasConversion<string>().HasMaxLength(ObligationConstants.EnumMaxLength).IsRequired();
         builder.Property(o => o.SourceExcerpt).HasMaxLength(ObligationProposalConstants.EvidenceMaxLength);
         builder.Property(o => o.SourceClauseNumber).HasMaxLength(ObligationProposalConstants.ClauseNumberMaxLength);
+        builder.Property(o => o.PendingChangeKind).HasConversion<string>().HasMaxLength(ObligationConstants.EnumMaxLength);
+        builder.Property(o => o.DeclinedChangeKind).HasConversion<string>().HasMaxLength(ObligationConstants.EnumMaxLength);
+        builder.Ignore(o => o.PendingChange);
         builder.Ignore(o => o.IsDerived);
         builder.Ignore(o => o.SourceFieldKeyList);
         builder.Ignore(o => o.Schedule);

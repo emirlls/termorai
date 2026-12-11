@@ -34,7 +34,7 @@ public class ObligationTests : TermoraiApplicationTestBase
     }
 
     [Fact]
-    public async Task Processing_derives_the_deadlines_and_a_corrected_field_moves_them()
+    public async Task Processing_derives_the_deadlines_and_a_corrected_field_moves_them_once_a_person_accepts()
     {
         await JoinAsync(WorkspaceA, TestUsers.Ayse, WorkspaceRole.ContractManager);
         using var tenant = InWorkspace(WorkspaceA);
@@ -54,13 +54,57 @@ public class ObligationTests : TermoraiApplicationTestBase
         var field = (await ExtractionAppService.GetAsync(uploaded.Document.Id, null)).Fields.Single(f => f.FieldKey == ContractFieldCatalog.Keys.NoticePeriodDays);
         await ExtractionAppService.ReviewFieldAsync(field.Id, new FieldReviewDto(FieldReviewAction.Correct, "60", "Ek protokol"));
 
-        var moved = (await ObligationAppService.GetByDocumentAsync(uploaded.Document.Id)).Single(o => o.Kind == ObligationKind.RenewalNoticeDeadline);
-        moved.Id.ShouldBe(notice.Id);
-        moved.DueDate.ShouldBe(Today.AddDays(60));
+        var waiting = (await ObligationAppService.GetByDocumentAsync(uploaded.Document.Id)).Single(o => o.Kind == ObligationKind.RenewalNoticeDeadline);
+        waiting.DueDate.ShouldBe(Today.AddDays(90));
+        waiting.PendingChange.ShouldNotBeNull();
+        waiting.PendingChange.Kind.ShouldBe(ObligationChangeKind.Reschedule);
+        waiting.PendingChange.ScheduledDate.ShouldBe(Today.AddDays(60));
+        (await ObligationAppService.GetListAsync(new ObligationListInput { PendingChangeOnly = true })).Items.Select(o => o.Id).ShouldBe([notice.Id]);
+        (await DashboardAppService.GetAsync()).PendingObligationChanges.ShouldBe(1);
+        (await NotificationAppService.GetListAsync()).Items
+            .ShouldContain(n => n.Kind == LiveEventKind.ObligationChanges && n.SubjectId == uploaded.Document.Id);
+
+        var accepted = await ObligationAppService.AcceptChangeAsync(notice.Id);
+        accepted.Removed.ShouldBeFalse();
+        accepted.Obligation!.Id.ShouldBe(notice.Id);
+        accepted.Obligation.DueDate.ShouldBe(Today.AddDays(60));
+        accepted.Obligation.PendingChange.ShouldBeNull();
+        (await Should.ThrowAsync<BusinessException>(ObligationAppService.AcceptChangeAsync(notice.Id)))
+            .Code.ShouldBe(ExceptionCodes.Obligation.NoPendingChange);
 
         var autoRenewal = (await ExtractionAppService.GetAsync(uploaded.Document.Id, null)).Fields.Single(f => f.FieldKey == ContractFieldCatalog.Keys.AutoRenewal);
         await ExtractionAppService.ReviewFieldAsync(autoRenewal.Id, new FieldReviewDto(FieldReviewAction.Correct, "false", null));
+        var removal = (await ObligationAppService.GetByDocumentAsync(uploaded.Document.Id)).Single(o => o.Kind == ObligationKind.RenewalNoticeDeadline);
+        removal.PendingChange!.Kind.ShouldBe(ObligationChangeKind.Remove);
+
+        (await ObligationAppService.AcceptChangeAsync(notice.Id)).Removed.ShouldBeTrue();
         (await ObligationAppService.GetByDocumentAsync(uploaded.Document.Id)).Select(o => o.Kind).ShouldBe([ObligationKind.ContractExpiry]);
+    }
+
+    [Fact]
+    public async Task A_declined_change_keeps_the_date_and_is_not_asked_again()
+    {
+        await JoinAsync(WorkspaceA, TestUsers.Ayse, WorkspaceRole.ContractManager);
+        using var tenant = InWorkspace(WorkspaceA);
+        using var user = LoginAs(TestUsers.Ayse);
+        ContractEndingIn(120, 30);
+        var uploaded = await UploadAsync((await CreateCollectionAsync()).Id);
+        await ProcessAllAsync();
+        var fields = (await ExtractionAppService.GetAsync(uploaded.Document.Id, null)).Fields;
+        var expiry = (await ObligationAppService.GetByDocumentAsync(uploaded.Document.Id)).Single(o => o.Kind == ObligationKind.ContractExpiry);
+
+        var endDate = fields.Single(f => f.FieldKey == ContractFieldCatalog.Keys.EndDate);
+        await ExtractionAppService.ReviewFieldAsync(endDate.Id, new FieldReviewDto(FieldReviewAction.Correct, Today.AddDays(200).ToString("yyyy-MM-dd"), null));
+        var kept = await ObligationAppService.DeclineChangeAsync(expiry.Id);
+        kept.DueDate.ShouldBe(Today.AddDays(120));
+        kept.PendingChange.ShouldBeNull();
+
+        // Another review of the same fields does not bring the declined change back.
+        var notice = fields.Single(f => f.FieldKey == ContractFieldCatalog.Keys.NoticePeriodDays);
+        await ExtractionAppService.ReviewFieldAsync(notice.Id, new FieldReviewDto(FieldReviewAction.Confirm, null, null));
+        var after = (await ObligationAppService.GetByDocumentAsync(uploaded.Document.Id)).Single(o => o.Id == expiry.Id);
+        after.PendingChange.ShouldBeNull();
+        after.DueDate.ShouldBe(Today.AddDays(120));
     }
 
     [Fact]

@@ -94,7 +94,8 @@ public class ObligationAppService : TermoraiAppService, IObligationAppService
             input.DueFrom,
             input.DueTo,
             input.OverdueOnly ? Today : null,
-            input.DepartmentId);
+            input.DepartmentId,
+            input.PendingChangeOnly);
         var totalCount = await _obligationRepository.GetCountInScopeAsync(visibility, filter, cancellationToken);
         var obligations = await _obligationRepository.GetListInScopeAsync(visibility, filter, input.SkipCount, input.MaxResultCount, cancellationToken);
         return new PagedResultDto<ObligationDto>(totalCount, await ToDtosAsync(obligations, cancellationToken));
@@ -187,6 +188,35 @@ public class ObligationAppService : TermoraiAppService, IObligationAppService
             cancellationToken: cancellationToken);
         return (await ToDtosAsync([obligation], cancellationToken))[0];
     }
+
+    [Authorize(ObligationPermissions.Manage)]
+    public async Task<ObligationChangeResultDto> AcceptChangeAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var (obligation, document) = await GetObligationAsync(id, cancellationToken);
+        document.EnsureNotArchived();
+        var change = obligation.PendingChange ?? throw new BusinessException(ExceptionCodes.Obligation.NoPendingChange);
+        var kept = await _obligationManager.AcceptChangeAsync(obligation, cancellationToken);
+        await _auditManager.RecordAsync(CurrentUser.GetId(), AuditAction.ObligationChangeAccepted, document.CollectionId, document.Id, obligation.Id,
+            DescribeChange(change), cancellationToken);
+        return new ObligationChangeResultDto(kept is null, kept is null ? null : (await ToDtosAsync([kept], cancellationToken))[0]);
+    }
+
+    [Authorize(ObligationPermissions.Manage)]
+    public async Task<ObligationDto> DeclineChangeAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var (obligation, document) = await GetObligationAsync(id, cancellationToken);
+        document.EnsureNotArchived();
+        var change = obligation.PendingChange ?? throw new BusinessException(ExceptionCodes.Obligation.NoPendingChange);
+        obligation.DeclineChange();
+        await _obligationRepository.UpdateAsync(obligation, autoSave: true, cancellationToken);
+        await _auditManager.RecordAsync(CurrentUser.GetId(), AuditAction.ObligationChangeDeclined, document.CollectionId, document.Id, obligation.Id,
+            DescribeChange(change), cancellationToken);
+        return (await ToDtosAsync([obligation], cancellationToken))[0];
+    }
+
+    /// <summary>The audit detail: the new date, or that the deadline was removed.</summary>
+    private static string DescribeChange(ObligationChange change) =>
+        change.ScheduledDate?.ToString("yyyy-MM-dd") ?? change.Kind.ToString();
 
     [Authorize(ObligationPermissions.Complete)]
     public async Task<ObligationDto> UpdateStatusAsync(Guid id, ObligationStatusUpdateDto input, CancellationToken cancellationToken = default)

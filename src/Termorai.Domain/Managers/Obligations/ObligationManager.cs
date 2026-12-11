@@ -19,10 +19,10 @@ using Volo.Abp.Domain.Services;
 namespace Termorai.Managers.Obligations;
 
 /// <summary>
-/// Keeps the obligations of a document in step with the fields of its current version. A derived obligation that
-/// no longer follows from the fields is removed while open; one someone completed or dismissed is kept as a record.
-/// A new deadline already in the past is not created: a contract that ended long ago has nothing left to remind of.
-/// Open manual obligations counted from a contract date follow that date.
+/// Keeps the obligations of a document in step with the fields of its current version. A deadline the fields give
+/// for the first time is created; one already in the past is not, as a contract that ended long ago has nothing left
+/// to remind of. A deadline that exists is never moved or removed by the fields alone: the change waits on the
+/// obligation until a person accepts it (<see cref="AcceptChangeAsync"/>) or declines it.
 /// </summary>
 public class ObligationManager : DomainService
 {
@@ -44,17 +44,18 @@ public class ObligationManager : DomainService
         _obligationEvidenceManager = obligationEvidenceManager;
     }
 
-    public async Task SyncAsync(
+    /// <returns>The obligations with a change that newly waits for a person.</returns>
+    public async Task<IReadOnlyList<Obligation>> SyncAsync(
         ContractDocument document,
         DocumentVersion version,
         IReadOnlyCollection<ExtractedField> fields,
-        DateOnly today,
+        DateTime now,
         CancellationToken cancellationToken = default
     )
     {
         if (document.CurrentVersionId != version.Id || version.DocumentId != document.Id)
         {
-            return;
+            return [];
         }
 
         var tenantId = document.TenantId ?? throw new BusinessException(ExceptionCodes.Workspace.TenantRequired);
@@ -62,41 +63,58 @@ public class ObligationManager : DomainService
         var values = ToValues(fields.Where(f => f.DocumentVersionId == version.Id));
         var desired = ObligationDeriver.Derive(values);
         var all = await _obligationRepository.GetListByDocumentAsync(document.Id, cancellationToken);
-        var existing = all.Where(o => o.IsDerived).ToList();
+        var derivedByKind = all.Where(o => o.IsDerived).ToDictionary(o => o.Kind);
 
         var inserted = new List<Obligation>();
-        var updated = new List<Obligation>();
+        var changed = new List<Obligation>();
         foreach (var derived in desired)
         {
-            var current = existing.FirstOrDefault(o => o.Kind == derived.Kind);
-            if (current is not null)
+            if (derivedByKind.Remove(derived.Kind, out var current))
             {
-                current.ApplyDerived(version.Id, derived.DueDate, derived.SourceFieldKeys, derived.IsHumanVerified, calendar);
-                updated.Add(current);
+                current.RefreshSource(version.Id, derived.SourceFieldKeys, derived.IsHumanVerified);
+                if (current.ProposeReschedule(derived.DueDate, now))
+                {
+                    changed.Add(current);
+                }
             }
-            else if (derived.DueDate >= today)
+            else if (derived.DueDate >= DateOnly.FromDateTime(now))
             {
                 inserted.Add(Obligation.CreateDerived(GuidGenerator.Create(), tenantId, document.Id, version.Id, derived.Kind, derived.DueDate,
                     derived.SourceFieldKeys, derived.IsHumanVerified, derived.ReminderDaysBefore));
             }
         }
 
+        // What is left is no longer given by the fields.
+        changed.AddRange(derivedByKind.Values.Where(o => o.ProposeRemoval(now)));
+
         foreach (var relative in all.Where(o => !o.IsDerived && o.Schedule.IsRelative))
         {
-            if (ObligationDeriver.AnchorValue(values, relative.Anchor) is { } anchorValue)
+            if (ObligationDeriver.AnchorValue(values, relative.Anchor) is { } anchorValue
+                && relative.ProposeReschedule(relative.Schedule.Resolve(anchorValue, calendar), now))
             {
-                relative.ApplyAnchor(anchorValue, calendar);
-                updated.Add(relative);
+                changed.Add(relative);
             }
         }
 
-        var desiredKinds = desired.Select(d => d.Kind).ToHashSet();
-        var stale = existing.Where(o => !desiredKinds.Contains(o.Kind) && o.Status == ObligationStatus.Open).ToList();
-
-        await _obligationEvidenceManager.DeleteByObligationsAsync(stale.Select(o => o.Id).ToList(), cancellationToken);
-        await _obligationRepository.DeleteManyAsync(stale, cancellationToken: cancellationToken);
-        await _obligationRepository.UpdateManyAsync(updated, cancellationToken: cancellationToken);
+        // Only obligations that follow the fields were touched.
+        await _obligationRepository.UpdateManyAsync(all.Where(o => o.IsDerived || o.Schedule.IsRelative), cancellationToken: cancellationToken);
         await _obligationRepository.InsertManyAsync(inserted, autoSave: true, cancellationToken);
+        return changed;
+    }
+
+    /// <summary>Carries out the change a person accepted: the new date, or removing the obligation with its evidence.</summary>
+    /// <returns>The obligation, or null when it was removed.</returns>
+    public async Task<Obligation?> AcceptChangeAsync(Obligation obligation, CancellationToken cancellationToken = default)
+    {
+        var calendar = await _workCalendarProvider.GetAsync(cancellationToken);
+        if (obligation.AcceptChange(calendar).Kind == ObligationChangeKind.Remove)
+        {
+            await _obligationEvidenceManager.DeleteByObligationsAsync([obligation.Id], cancellationToken);
+            await _obligationRepository.DeleteAsync(obligation, autoSave: true, cancellationToken);
+            return null;
+        }
+
+        return await _obligationRepository.UpdateAsync(obligation, autoSave: true, cancellationToken);
     }
 
     /// <summary>Moves the open obligations kept to business days after the workspace's holidays changed.</summary>

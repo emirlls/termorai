@@ -143,6 +143,7 @@
     "Termorai:Obligation:006": "Kanıt dosyası bulunamadı.",
     "Termorai:Obligation:007": "Bir yükümlülüğe en çok {Max} kanıt dosyası eklenebilir.",
     "Termorai:Obligation:008": "Kanıt dosyası şu türlerde olabilir: {SupportedExtensions}.",
+    "Termorai:Obligation:009": "Bu yükümlülük için onay bekleyen bir değişiklik yok.",
     "Termorai:ObligationProposal:001": "Öneri bulunamadı.",
     "Termorai:ObligationProposal:002": "Bu öneri için zaten karar verilmiş.",
     "Termorai:ObligationProposal:003": "Bir son tarih ya da yükümlülüğün sayıldığı olayın tarihini girin.",

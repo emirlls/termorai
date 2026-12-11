@@ -14,7 +14,9 @@ namespace Termorai.Entities.Obligations;
 
 /// <summary>
 /// Something a party has to do by a date under a contract, with the person responsible and whether it was done.
-/// A derived obligation is computed from the contract fields and follows them; a manual one is entered by a person.
+/// A derived obligation is computed from the contract fields; a manual one is entered by a person and may be counted
+/// from a contract date. When the fields call for another date, or no longer give the deadline, the change waits as
+/// <see cref="PendingChange"/> until a person accepts or declines it; a declined change is not asked again.
 /// </summary>
 public class Obligation : AuditedAggregateRoot<Guid>, IMultiTenant
 {
@@ -85,6 +87,15 @@ public class Obligation : AuditedAggregateRoot<Guid>, IMultiTenant
 
     /// <summary>The due date the "overdue" notice was sent for.</summary>
     public DateOnly? OverdueNotifiedForDueDate { get; private set; }
+
+    public ObligationChangeKind? PendingChangeKind { get; private set; }
+    public DateOnly? PendingScheduledDate { get; private set; }
+
+    /// <summary>When the fields first called for the pending change.</summary>
+    public DateTime? PendingChangeDetectedAt { get; private set; }
+
+    public ObligationChangeKind? DeclinedChangeKind { get; private set; }
+    public DateOnly? DeclinedScheduledDate { get; private set; }
 
     protected Obligation()
     {
@@ -180,6 +191,13 @@ public class Obligation : AuditedAggregateRoot<Guid>, IMultiTenant
 
     public bool IsDerived => Source == ObligationSource.Derived;
 
+    /// <summary>What the contract fields call for and a person has not decided yet.</summary>
+    public ObligationChange? PendingChange =>
+        PendingChangeKind is { } kind ? new ObligationChange(kind, PendingScheduledDate) : null;
+
+    private ObligationChange? DeclinedChange =>
+        DeclinedChangeKind is { } kind ? new ObligationChange(kind, DeclinedScheduledDate) : null;
+
     /// <summary>What it is about, how much it matters and which side must act; derived obligations too.</summary>
     public void Classify(ObligationCategory category, ObligationPriority priority, ResponsibleParty responsibleParty)
     {
@@ -203,48 +221,101 @@ public class Obligation : AuditedAggregateRoot<Guid>, IMultiTenant
 
     public IReadOnlyList<Guid> AssigneeUserIds => _assignees.Select(a => a.UserId).ToList();
 
-    /// <summary>
-    /// The fields of a newer version or a reviewed field gave a result. A new due date is a new deadline: it is
-    /// reminded again and, when it had been completed or dismissed, opened again.
-    /// </summary>
-    public void ApplyDerived(
-        Guid documentVersionId,
-        DateOnly scheduledDate,
-        IReadOnlyCollection<string> sourceFieldKeys,
-        bool isHumanVerified,
-        WorkCalendar calendar
-    )
+    /// <summary>The version and fields a derived obligation now follows; its date is not touched.</summary>
+    public void RefreshSource(Guid documentVersionId, IReadOnlyCollection<string> sourceFieldKeys, bool isHumanVerified)
     {
         EnsureDerived();
-        DocumentVersionId = documentVersionId;
+        DocumentVersionId = Check.NotDefaultOrNull<Guid>(documentVersionId, nameof(documentVersionId));
         SourceFieldKeys = JoinKeys(sourceFieldKeys);
         IsHumanVerified = isHumanVerified;
-        ScheduledDate = scheduledDate;
-        if (!ApplyDueDate(calendar.Adjust(scheduledDate, BusinessDayRule)))
-        {
-            return;
-        }
-
-        if (Status != ObligationStatus.Open)
-        {
-            Status = ObligationStatus.Open;
-            ClearCompletion();
-        }
     }
 
     /// <summary>
-    /// The contract date a relative obligation is counted from changed. Only an open one follows it: a completed
-    /// obligation keeps the date it was completed for.
+    /// The contract fields give <paramref name="scheduledDate"/>. Only a derived obligation, or an open one counted
+    /// from a contract date, follows the fields. The same date as now withdraws a pending change.
     /// </summary>
-    public void ApplyAnchor(DateOnly anchorValue, WorkCalendar calendar)
+    /// <returns>Whether a new change waits for a person.</returns>
+    public bool ProposeReschedule(DateOnly scheduledDate, DateTime now)
     {
-        if (IsDerived || !Schedule.IsRelative || Status != ObligationStatus.Open)
+        if (!FollowsFields)
         {
-            return;
+            return false;
         }
 
-        ScheduledDate = Schedule.Resolve(anchorValue, calendar);
-        ApplyDueDate(calendar.Adjust(ScheduledDate, BusinessDayRule));
+        if (scheduledDate == ScheduledDate)
+        {
+            ClearPendingChange();
+            return false;
+        }
+
+        return Propose(ObligationChange.Reschedule(scheduledDate), now);
+    }
+
+    /// <summary>The fields no longer give this derived deadline. A completed or dismissed one is kept as a record.</summary>
+    /// <returns>Whether a new change waits for a person.</returns>
+    public bool ProposeRemoval(DateTime now) =>
+        IsDerived && Status == ObligationStatus.Open && Propose(ObligationChange.Remove(), now);
+
+    /// <summary>
+    /// A person accepted the pending change. A new date is a new deadline: it is reminded again and, when the derived
+    /// obligation had been completed or dismissed, opened again. A removal is carried out by the caller.
+    /// </summary>
+    /// <returns>The change that was accepted.</returns>
+    public ObligationChange AcceptChange(WorkCalendar calendar)
+    {
+        var change = PendingChange ?? throw new BusinessException(ExceptionCodes.Obligation.NoPendingChange);
+        ClearPendingChange();
+        DeclinedChangeKind = null;
+        DeclinedScheduledDate = null;
+        if (change.Kind == ObligationChangeKind.Reschedule)
+        {
+            ScheduledDate = change.ScheduledDate!.Value;
+            if (ApplyDueDate(calendar.Adjust(ScheduledDate, BusinessDayRule)) && Status != ObligationStatus.Open)
+            {
+                Status = ObligationStatus.Open;
+                ClearCompletion();
+            }
+        }
+
+        return change;
+    }
+
+    /// <summary>A person keeps the current date; the same change is not asked again.</summary>
+    public void DeclineChange()
+    {
+        var change = PendingChange ?? throw new BusinessException(ExceptionCodes.Obligation.NoPendingChange);
+        DeclinedChangeKind = change.Kind;
+        DeclinedScheduledDate = change.ScheduledDate;
+        ClearPendingChange();
+    }
+
+    /// <summary>A derived obligation follows the fields; a manual one only while open and counted from a contract date.</summary>
+    private bool FollowsFields => IsDerived || (Schedule.IsRelative && Status == ObligationStatus.Open);
+
+    private bool Propose(ObligationChange change, DateTime now)
+    {
+        if (change == DeclinedChange)
+        {
+            ClearPendingChange();
+            return false;
+        }
+
+        if (change == PendingChange)
+        {
+            return false;
+        }
+
+        PendingChangeKind = change.Kind;
+        PendingScheduledDate = change.ScheduledDate;
+        PendingChangeDetectedAt = now;
+        return true;
+    }
+
+    private void ClearPendingChange()
+    {
+        PendingChangeKind = null;
+        PendingScheduledDate = null;
+        PendingChangeDetectedAt = null;
     }
 
     /// <summary>Title and recurrence belong to manual obligations; the reminder and description to both.</summary>
@@ -292,6 +363,10 @@ public class Obligation : AuditedAggregateRoot<Guid>, IMultiTenant
         EnsureRecurrenceFitsSchedule();
         ScheduledDate = scheduledDate;
         BusinessDayRule = CheckRule(businessDayRule);
+        // A person set the date themselves: what the fields called for before is no longer a question.
+        ClearPendingChange();
+        DeclinedChangeKind = null;
+        DeclinedScheduledDate = null;
         ApplyDueDate(calendar.Adjust(scheduledDate, BusinessDayRule));
     }
 
