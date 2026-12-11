@@ -3,7 +3,7 @@
 Termorai, kuruluşların sözleşmelerini yükleyip aradığı, kanıta dayalı sorular sorduğu, alan ve maddeleri insan
 onayıyla çıkardığı, yapılandırılabilir risk kurallarıyla incelediği ve sürümleri karşılaştırdığı çok kiracılı bir
 platformdur. Bu depo ABP backend'ini ve ayrı Python yapay zekâ servisini içerir; arayüz ayrı depodadır
-(`termorai-ui`). Mimari, referans proje `career-pilot` ile aynıdır.
+(`termorai-ui`).
 
 Hukuki görüş vermez: çıktılar "olası sorun", "inceleme gerektirir" dilindedir ve AI değerleri insan onayına kadar
 "öneri"dir.
