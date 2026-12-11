@@ -116,7 +116,7 @@ public class ObligationTests
     }
 
     [Fact]
-    public void A_derived_obligation_cannot_be_rescheduled_by_hand_but_follows_its_fields()
+    public void A_derived_obligation_cannot_be_rescheduled_by_hand_but_its_fields_propose_a_new_date()
     {
         var obligation = Derived(Today.AddDays(40));
         obligation.Dismiss(UserId, "Yenilenmeyecek", DateTime.UtcNow);
@@ -126,13 +126,54 @@ public class ObligationTests
         Should.Throw<BusinessException>(() => obligation.Update("Yeni ad", null, null, 30))
             .Code.ShouldBe(ExceptionCodes.Obligation.DerivedNotEditable);
 
-        obligation.ApplyDerived(Guid.NewGuid(), Today.AddDays(40), ["EndDate"], true, Calendar);
+        obligation.RefreshSource(Guid.NewGuid(), ["EndDate"], true);
+        obligation.ProposeReschedule(Today.AddDays(40), DateTime.UtcNow).ShouldBeFalse();
+        obligation.PendingChange.ShouldBeNull();
+        obligation.IsHumanVerified.ShouldBeTrue();
+
+        obligation.ProposeReschedule(Today.AddDays(400), DateTime.UtcNow).ShouldBeTrue();
+        obligation.DueDate.ShouldBe(Today.AddDays(40));
         obligation.Status.ShouldBe(ObligationStatus.Dismissed);
 
-        obligation.ApplyDerived(Guid.NewGuid(), Today.AddDays(400), ["EndDate"], true, Calendar);
+        obligation.AcceptChange(Calendar).ShouldBe(ObligationChange.Reschedule(Today.AddDays(400)));
+        obligation.DueDate.ShouldBe(Today.AddDays(400));
         obligation.Status.ShouldBe(ObligationStatus.Open);
         obligation.CompletionNote.ShouldBeNull();
-        obligation.IsHumanVerified.ShouldBeTrue();
+        obligation.PendingChange.ShouldBeNull();
+    }
+
+    [Fact]
+    public void A_declined_change_is_not_asked_again_but_a_different_one_is()
+    {
+        var obligation = Derived(Today.AddDays(40));
+        obligation.ProposeReschedule(Today.AddDays(70), DateTime.UtcNow).ShouldBeTrue();
+        obligation.ProposeReschedule(Today.AddDays(70), DateTime.UtcNow).ShouldBeFalse();
+
+        obligation.DeclineChange();
+        obligation.PendingChange.ShouldBeNull();
+        obligation.DueDate.ShouldBe(Today.AddDays(40));
+        obligation.ProposeReschedule(Today.AddDays(70), DateTime.UtcNow).ShouldBeFalse();
+        obligation.PendingChange.ShouldBeNull();
+
+        obligation.ProposeReschedule(Today.AddDays(90), DateTime.UtcNow).ShouldBeTrue();
+        obligation.PendingChange.ShouldBe(ObligationChange.Reschedule(Today.AddDays(90)));
+
+        // The fields gave the current date back: nothing is left to decide.
+        obligation.ProposeReschedule(Today.AddDays(40), DateTime.UtcNow).ShouldBeFalse();
+        obligation.PendingChange.ShouldBeNull();
+        Should.Throw<BusinessException>(() => obligation.AcceptChange(Calendar)).Code.ShouldBe(ExceptionCodes.Obligation.NoPendingChange);
+    }
+
+    [Fact]
+    public void Only_an_open_derived_obligation_is_proposed_for_removal()
+    {
+        var open = Derived(Today.AddDays(40));
+        open.ProposeRemoval(DateTime.UtcNow).ShouldBeTrue();
+        open.AcceptChange(Calendar).Kind.ShouldBe(ObligationChangeKind.Remove);
+
+        var completed = Derived(Today.AddDays(40));
+        completed.Complete(UserId, null, DateTime.UtcNow, Calendar);
+        completed.ProposeRemoval(DateTime.UtcNow).ShouldBeFalse();
     }
 
     [Fact]
@@ -149,7 +190,7 @@ public class ObligationTests
     }
 
     [Fact]
-    public void A_relative_obligation_follows_its_contract_date_while_open_and_does_not_recur()
+    public void A_relative_obligation_is_proposed_its_new_contract_date_while_open_and_does_not_recur()
     {
         var schedule = new ObligationSchedule(ObligationAnchor.EndDate, -10, ObligationOffsetUnit.BusinessDays);
         var end = new DateOnly(2027, 6, 30); // Wednesday
@@ -157,11 +198,13 @@ public class ObligationTests
             schedule.Resolve(end, Calendar), BusinessDayRule.None, ObligationRecurrence.None, 7, Calendar);
         obligation.DueDate.ShouldBe(new DateOnly(2027, 6, 16));
 
-        obligation.ApplyAnchor(new DateOnly(2027, 7, 30), Calendar);
+        obligation.ProposeReschedule(schedule.Resolve(new DateOnly(2027, 7, 30), Calendar), DateTime.UtcNow).ShouldBeTrue();
+        obligation.DueDate.ShouldBe(new DateOnly(2027, 6, 16));
+        obligation.AcceptChange(Calendar);
         obligation.DueDate.ShouldBe(new DateOnly(2027, 7, 16));
 
         obligation.Complete(UserId, null, DateTime.UtcNow, Calendar);
-        obligation.ApplyAnchor(new DateOnly(2027, 9, 30), Calendar);
+        obligation.ProposeReschedule(schedule.Resolve(new DateOnly(2027, 9, 30), Calendar), DateTime.UtcNow).ShouldBeFalse();
         obligation.DueDate.ShouldBe(new DateOnly(2027, 7, 16));
 
         Should.Throw<BusinessException>(() => Obligation.CreateManual(Guid.NewGuid(), TenantId, Guid.NewGuid(), "Aylık", null, schedule, end,

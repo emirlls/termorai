@@ -143,6 +143,7 @@
     "Termorai:Obligation:006": "The evidence file was not found.",
     "Termorai:Obligation:007": "An obligation can have at most {Max} evidence files.",
     "Termorai:Obligation:008": "Evidence files can be {SupportedExtensions}.",
+    "Termorai:Obligation:009": "There is no change waiting for this obligation.",
     "Termorai:ObligationProposal:001": "The suggestion was not found.",
     "Termorai:ObligationProposal:002": "The suggestion was already decided.",
     "Termorai:ObligationProposal:003": "Give a due date, or the date of the event the obligation is counted from.",

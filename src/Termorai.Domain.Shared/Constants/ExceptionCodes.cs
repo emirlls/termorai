@@ -130,6 +130,7 @@ public static class ExceptionCodes
         public const string EvidenceNotFound = $"{CodePrefix}006";
         public const string EvidenceLimit = $"{CodePrefix}007";
         public const string EvidenceUnsupported = $"{CodePrefix}008";
+        public const string NoPendingChange = $"{CodePrefix}009";
     }
 
     public static class ObligationProposal

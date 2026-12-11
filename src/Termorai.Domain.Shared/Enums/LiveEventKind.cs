@@ -13,5 +13,8 @@ public enum LiveEventKind
     ObligationOverdue = 3,
 
     /// <summary>The AI suggested obligations from a document the user uploaded; they wait for review.</summary>
-    ObligationSuggestions = 4
+    ObligationSuggestions = 4,
+
+    /// <summary>The contract fields changed and an obligation the user owns or is assigned to would change with them.</summary>
+    ObligationChanges = 5
 }

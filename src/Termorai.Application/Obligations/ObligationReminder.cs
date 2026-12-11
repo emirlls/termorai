@@ -11,7 +11,6 @@ using Termorai.Enums;
 using Termorai.LiveUpdates;
 using Termorai.Repositories.Documents;
 using Termorai.Repositories.Obligations;
-using Termorai.Repositories.Workspaces;
 using Volo.Abp.DependencyInjection;
 using Volo.Abp.EventBus.Local;
 using Volo.Abp.Timing;
@@ -20,14 +19,13 @@ namespace Termorai.Obligations;
 
 /// <summary>
 /// Reminds of the open obligations of the current workspace once per due date: "due soon" inside the lead time and
-/// "overdue" after it. Every assignee is reminded, or the document owner when nobody is assigned; someone who left
-/// the workspace is not. A failed mail is logged and does not stop the in-app notification or the other reminders.
+/// "overdue" after it, to the people <see cref="ObligationRecipientResolver"/> names. A failed mail is logged and does not stop the in-app notification or the other reminders.
 /// </summary>
 public class ObligationReminder : ITransientDependency
 {
     private readonly IObligationRepository _obligationRepository;
     private readonly IContractDocumentRepository _contractDocumentRepository;
-    private readonly IWorkspaceMembershipRepository _workspaceMembershipRepository;
+    private readonly ObligationRecipientResolver _recipientResolver;
     private readonly ILocalEventBus _localEventBus;
     private readonly IObligationReminderMailer _mailer;
     private readonly IClock _clock;
@@ -37,7 +35,7 @@ public class ObligationReminder : ITransientDependency
     public ObligationReminder(
         IObligationRepository obligationRepository,
         IContractDocumentRepository contractDocumentRepository,
-        IWorkspaceMembershipRepository workspaceMembershipRepository,
+        ObligationRecipientResolver recipientResolver,
         ILocalEventBus localEventBus,
         IObligationReminderMailer mailer,
         IClock clock
@@ -45,7 +43,7 @@ public class ObligationReminder : ITransientDependency
     {
         _obligationRepository = obligationRepository;
         _contractDocumentRepository = contractDocumentRepository;
-        _workspaceMembershipRepository = workspaceMembershipRepository;
+        _recipientResolver = recipientResolver;
         _localEventBus = localEventBus;
         _mailer = mailer;
         _clock = clock;
@@ -66,11 +64,7 @@ public class ObligationReminder : ITransientDependency
         var documentIds = candidates.Select(o => o.DocumentId).Distinct().ToList();
         var documents = (await _contractDocumentRepository.GetListAsync(d => documentIds.Contains(d.Id), cancellationToken: cancellationToken))
             .ToDictionary(d => d.Id);
-        var recipients = candidates.ToDictionary(o => o.Id, o => o.Assignees.Count > 0
-            ? o.AssigneeUserIds
-            : documents.GetValueOrDefault(o.DocumentId)?.OwnerUserId is { } owner ? [owner] : []);
-        var active = (await _workspaceMembershipRepository.GetActiveUserIdsAsync(
-            recipients.Values.SelectMany(ids => ids).Distinct().ToList(), cancellationToken)).ToHashSet();
+        var recipients = await _recipientResolver.ResolveAsync(candidates, documents, cancellationToken);
 
         var sent = 0;
         foreach (var obligation in candidates)
@@ -90,7 +84,7 @@ public class ObligationReminder : ITransientDependency
                 continue;
             }
 
-            foreach (var userId in recipients[obligation.Id].Where(active.Contains))
+            foreach (var userId in recipients[obligation.Id])
             {
                 await NotifyAsync(obligation, userId, document.Title, overdue, cancellationToken);
                 sent++;

@@ -12,5 +12,6 @@ public record DashboardDto(
     long MyOpenReviewTasks,
     long OverdueObligations,
     IReadOnlyList<ObligationDto> UpcomingObligations,
-    long PendingObligationSuggestions
+    long PendingObligationSuggestions,
+    long PendingObligationChanges
 );

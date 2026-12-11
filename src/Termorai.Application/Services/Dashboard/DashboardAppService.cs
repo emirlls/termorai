@@ -79,6 +79,10 @@ public class DashboardAppService : TermoraiAppService, IDashboardAppService
         var suggestions = await _collectionAccessResolver.IsGrantedAsync(userId, ObligationPermissions.Review)
             ? await _proposalRepository.GetCountInScopeAsync(scope, null, openOnly: true, null, cancellationToken)
             : 0;
+        // Only those who may accept a change see how many wait.
+        var changes = await _collectionAccessResolver.IsGrantedAsync(userId, ObligationPermissions.Manage)
+            ? await _obligationRepository.GetCountInScopeAsync(visibility, new ObligationFilter(PendingChangeOnly: true), cancellationToken)
+            : 0;
 
         return new DashboardDto(
             byStatus.Where(s => s.Key != DocumentStatus.Archived).Sum(s => s.Value),
@@ -88,7 +92,8 @@ public class DashboardAppService : TermoraiAppService, IDashboardAppService
             myTasks,
             overdue,
             await GetUpcomingObligationsAsync(visibility, today, cancellationToken),
-            suggestions);
+            suggestions,
+            changes);
     }
 
     /// <summary>Open obligations due from today to <see cref="ObligationConstants.UpcomingDays"/> days ahead, soonest first.</summary>

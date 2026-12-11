@@ -54,6 +54,16 @@ public class ObligationController : TermoraiController, IObligationAppService
     public async Task<ObligationDto> UpdateStatusAsync(Guid id, ObligationStatusUpdateDto input, CancellationToken cancellationToken = default)
         => await _obligationAppService.UpdateStatusAsync(id, input, cancellationToken);
 
+    [HttpPost("obligations/{id:guid}/change/accept")]
+    [Authorize(ObligationPermissions.Manage)]
+    public async Task<ObligationChangeResultDto> AcceptChangeAsync(Guid id, CancellationToken cancellationToken = default)
+        => await _obligationAppService.AcceptChangeAsync(id, cancellationToken);
+
+    [HttpPost("obligations/{id:guid}/change/decline")]
+    [Authorize(ObligationPermissions.Manage)]
+    public async Task<ObligationDto> DeclineChangeAsync(Guid id, CancellationToken cancellationToken = default)
+        => await _obligationAppService.DeclineChangeAsync(id, cancellationToken);
+
     [HttpPut("obligations/{id:guid}/assignee")]
     [Authorize(ObligationPermissions.Assign)]
     public async Task<ObligationDto> AssignAsync(Guid id, ObligationAssignDto input, CancellationToken cancellationToken = default)

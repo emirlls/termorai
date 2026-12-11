@@ -137,6 +137,7 @@ public class EfCoreObligationRepository : EfCoreRepository<ITermoraiDbContext, O
             .Where(o => filter.DocumentId == null || o.DocumentId == filter.DocumentId)
             .Where(o => filter.DueFrom == null || o.DueDate >= filter.DueFrom)
             .Where(o => filter.DueTo == null || o.DueDate <= filter.DueTo)
-            .Where(o => filter.OverdueBefore == null || (o.Status == ObligationStatus.Open && o.DueDate < filter.OverdueBefore));
+            .Where(o => filter.OverdueBefore == null || (o.Status == ObligationStatus.Open && o.DueDate < filter.OverdueBefore))
+            .Where(o => !filter.PendingChangeOnly || o.PendingChangeKind != null);
     }
 }

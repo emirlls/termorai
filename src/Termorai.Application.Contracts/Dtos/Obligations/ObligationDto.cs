@@ -9,7 +9,8 @@ namespace Termorai.Dtos.Obligations;
 /// <see cref="Kind"/>. <see cref="DueDate"/> is <see cref="ScheduledDate"/> moved off weekends and holidays by
 /// <see cref="BusinessDayRule"/>; <see cref="DaysLeft"/> is negative once it has passed. A relative obligation is
 /// counted from the contract date <see cref="Anchor"/> by the signed <see cref="OffsetValue"/>. <see cref="DepartmentId"/>
-/// is the department of the contract.
+/// is the department of the contract. <see cref="PendingChange"/> is what the contract fields call for and waits for
+/// a person; until then the dates stay as they are.
 /// </summary>
 public record ObligationDto(
     Guid Id,
@@ -46,5 +47,6 @@ public record ObligationDto(
     Guid? ProposalId,
     string? SourceExcerpt,
     string? SourceClauseNumber,
-    int? SourcePageNumber
+    int? SourcePageNumber,
+    ObligationPendingChangeDto? PendingChange
 );

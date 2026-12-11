@@ -52,7 +52,10 @@ public class ObligationMapper : ITransientDependency
             obligation.ProposalId,
             obligation.SourceExcerpt,
             obligation.SourceClauseNumber,
-            obligation.SourcePageNumber
+            obligation.SourcePageNumber,
+            obligation.PendingChange is { } change
+                ? new ObligationPendingChangeDto(change.Kind, change.ScheduledDate, obligation.PendingChangeDetectedAt!.Value)
+                : null
         );
     }
 

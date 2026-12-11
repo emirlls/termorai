@@ -1187,6 +1187,15 @@ namespace Termorai.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("creator_id");
 
+                    b.Property<string>("DeclinedChangeKind")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("declined_change_kind");
+
+                    b.Property<DateOnly?>("DeclinedScheduledDate")
+                        .HasColumnType("date")
+                        .HasColumnName("declined_scheduled_date");
+
                     b.Property<string>("Description")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")
@@ -1240,6 +1249,19 @@ namespace Termorai.Migrations
                     b.Property<DateOnly?>("OverdueNotifiedForDueDate")
                         .HasColumnType("date")
                         .HasColumnName("overdue_notified_for_due_date");
+
+                    b.Property<DateTime?>("PendingChangeDetectedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pending_change_detected_at");
+
+                    b.Property<string>("PendingChangeKind")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("pending_change_kind");
+
+                    b.Property<DateOnly?>("PendingScheduledDate")
+                        .HasColumnType("date")
+                        .HasColumnName("pending_scheduled_date");
 
                     b.Property<string>("Priority")
                         .IsRequired()

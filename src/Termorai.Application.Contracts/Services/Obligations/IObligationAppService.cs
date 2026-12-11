@@ -25,6 +25,12 @@ public interface IObligationAppService : IApplicationService
 
     Task<ObligationDto> UpdateStatusAsync(Guid id, ObligationStatusUpdateDto input, CancellationToken cancellationToken = default);
 
+    /// <summary>Carries out the change the contract fields call for: the new date, or removing the deadline.</summary>
+    Task<ObligationChangeResultDto> AcceptChangeAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>Keeps the current date; the same change is not asked again.</summary>
+    Task<ObligationDto> DeclineChangeAsync(Guid id, CancellationToken cancellationToken = default);
+
     Task<ObligationDto> AssignAsync(Guid id, ObligationAssignDto input, CancellationToken cancellationToken = default);
 
     /// <summary>Deletes a manual obligation; derived ones follow the contract fields.</summary>

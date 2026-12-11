@@ -46,7 +46,7 @@ public class ObligationScheduleTests : TermoraiApplicationTestBase
             [TestUsers.Ayse.Id, TestUsers.Mehmet.Id]);
 
     [Fact]
-    public async Task A_relative_obligation_is_counted_from_the_contract_and_follows_a_corrected_end_date()
+    public async Task A_relative_obligation_is_counted_from_the_contract_and_follows_a_corrected_end_date_once_accepted()
     {
         var documentId = await ContractAsync();
         using var tenant = InWorkspace(WorkspaceA);
@@ -59,7 +59,11 @@ public class ObligationScheduleTests : TermoraiApplicationTestBase
         var field = (await ExtractionAppService.GetAsync(documentId, null)).Fields.Single(f => f.FieldKey == ContractFieldCatalog.Keys.EndDate);
         await ExtractionAppService.ReviewFieldAsync(field.Id, new Dtos.Extraction.FieldReviewDto(FieldReviewAction.Correct, "2099-07-31", "Ek protokol"));
 
-        var moved = (await ObligationAppService.GetByDocumentAsync(documentId)).Single(o => o.Id == created.Id);
+        var waiting = (await ObligationAppService.GetByDocumentAsync(documentId)).Single(o => o.Id == created.Id);
+        waiting.DueDate.ShouldBe(new DateOnly(2099, 6, 16));
+        waiting.PendingChange!.ScheduledDate.ShouldBe(new DateOnly(2099, 7, 17));
+
+        var moved = (await ObligationAppService.AcceptChangeAsync(created.Id)).Obligation!;
         moved.DueDate.ShouldBe(new DateOnly(2099, 7, 17));
         moved.Anchor.ShouldBe(ObligationAnchor.EndDate);
         moved.OffsetValue.ShouldBe(-10);
