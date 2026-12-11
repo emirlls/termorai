@@ -179,14 +179,21 @@ async def extract_contract_fields(
     settings: Annotated[Settings, Depends(settings_dependency)],
     service: Annotated[ContractExtractionService, Depends(extraction_service_dependency)],
 ) -> ContractExtractionResponse:
-    fields, clauses, truncated = await within_deadline(settings, service.extract(request))
+    async def run():
+        extracted = await service.extract(request)
+        obligations = await service.extract_obligations(request)
+        return extracted, obligations
+
+    (fields, clauses, truncated), (obligations, obligations_truncated, obligations_failed) = await within_deadline(settings, run())
     return ContractExtractionResponse(
         model=service.model,
         prompt_version=EXTRACTION_PROMPT_VERSION,
         schema_version=request.schema_version,
-        truncated=truncated,
+        truncated=truncated or obligations_truncated,
         fields=fields,
         clauses=clauses,
+        obligations=obligations,
+        obligations_failed=obligations_failed,
     )
 
 

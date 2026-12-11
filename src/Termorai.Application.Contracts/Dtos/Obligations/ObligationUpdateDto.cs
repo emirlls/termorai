@@ -16,5 +16,8 @@ public record ObligationUpdateDto(
     ObligationAnchor? Anchor,
     DateOnly? DueDate,
     int? OffsetValue,
-    ObligationOffsetUnit? OffsetUnit
+    ObligationOffsetUnit? OffsetUnit,
+    ObligationCategory? Category = null,
+    ObligationPriority? Priority = null,
+    ResponsibleParty? ResponsibleParty = null
 );

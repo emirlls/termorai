@@ -26,6 +26,11 @@ public class ObligationConfiguration : IEntityTypeConfiguration<Obligation>
         builder.Property(o => o.Description).HasMaxLength(ObligationConstants.DescriptionMaxLength);
         builder.Property(o => o.CompletionNote).HasMaxLength(ObligationConstants.NoteMaxLength);
         builder.Property(o => o.SourceFieldKeys).HasMaxLength(ObligationConstants.SourceFieldKeysMaxLength);
+        builder.Property(o => o.Category).HasConversion<string>().HasMaxLength(ObligationConstants.EnumMaxLength).IsRequired();
+        builder.Property(o => o.Priority).HasConversion<string>().HasMaxLength(ObligationConstants.EnumMaxLength).IsRequired();
+        builder.Property(o => o.ResponsibleParty).HasConversion<string>().HasMaxLength(ObligationConstants.EnumMaxLength).IsRequired();
+        builder.Property(o => o.SourceExcerpt).HasMaxLength(ObligationProposalConstants.EvidenceMaxLength);
+        builder.Property(o => o.SourceClauseNumber).HasMaxLength(ObligationProposalConstants.ClauseNumberMaxLength);
         builder.Ignore(o => o.IsDerived);
         builder.Ignore(o => o.SourceFieldKeyList);
         builder.Ignore(o => o.Schedule);
@@ -46,6 +51,7 @@ public class ObligationConfiguration : IEntityTypeConfiguration<Obligation>
         builder.HasOne<ContractDocument>().WithMany().HasForeignKey(o => o.DocumentId).OnDelete(DeleteBehavior.Cascade);
 
         builder.HasIndex(o => o.DocumentId);
+        builder.HasIndex(o => o.ProposalId);
         builder.HasIndex(o => new { o.TenantId, o.Status, o.DueDate });
     }
 }

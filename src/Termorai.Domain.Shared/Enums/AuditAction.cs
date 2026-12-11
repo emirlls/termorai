@@ -36,5 +36,9 @@ public enum AuditAction
     ObligationAssigned = 73,
     ObligationDeleted = 74,
     ObligationEvidenceAdded = 75,
-    ObligationEvidenceRemoved = 76
+    ObligationEvidenceRemoved = 76,
+    ObligationProposalApproved = 77,
+    ObligationProposalRejected = 78,
+    ObligationProposalFlagged = 79,
+    ObligationProposalEdited = 80
 }

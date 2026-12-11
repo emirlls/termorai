@@ -20,6 +20,9 @@ public class ObligationCreateDtoValidator : AbstractValidator<ObligationCreateDt
         RuleFor(x => x.Recurrence).IsInEnum();
         RuleFor(x => x.Recurrence).Equal(ObligationRecurrence.None).When(x => x.Anchor != ObligationAnchor.FixedDate);
         RuleFor(x => x.ReminderDaysBefore).InclusiveBetween(0, ObligationConstants.MaxReminderDays);
+        RuleFor(x => x.Category).IsInEnum();
+        RuleFor(x => x.Priority).IsInEnum();
+        RuleFor(x => x.ResponsibleParty).IsInEnum();
         RuleFor(x => x.AssigneeUserIds!.Count).LessThanOrEqualTo(ObligationConstants.MaxAssignees).When(x => x.AssigneeUserIds is not null);
     }
 }

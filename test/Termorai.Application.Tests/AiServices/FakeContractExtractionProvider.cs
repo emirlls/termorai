@@ -23,6 +23,11 @@ public class FakeContractExtractionProvider : IContractExtractionProvider, ISing
 
     public List<ContractExtractionRequest> Requests { get; } = [];
 
+    /// <summary>The obligations suggested for every extraction; none by default.</summary>
+    public List<ObligationSuggestionValue> Obligations { get; } = [];
+
+    public bool ObligationsFailed { get; set; }
+
     public void Enqueue(ContractExtractionOutcome outcome) => _results.Enqueue(outcome);
 
     public static Dictionary<string, (string Value, int ChunkIndex)> Defaults() => new()
@@ -48,6 +53,6 @@ public class FakeContractExtractionProvider : IContractExtractionProvider, ISing
                 passages.GetValueOrDefault(v.Value.ChunkIndex)?.PageNumber, v.Value.ChunkIndex, ExtractionQuality.High))
             .ToList();
         return Task.FromResult(ContractExtractionOutcome.Success(
-            new ContractExtractionResult(ModelName, PromptVersion, request.SchemaVersion, false, fields, [])));
+            new ContractExtractionResult(ModelName, PromptVersion, request.SchemaVersion, false, fields, [], Obligations.ToList(), ObligationsFailed)));
     }
 }

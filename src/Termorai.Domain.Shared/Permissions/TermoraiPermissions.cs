@@ -60,7 +60,7 @@ public static class TermoraiPermissions
         .. ReaderPermissions,
         ExtractionPermissions.Review,
         RiskPermissions.Review,
-        ObligationPermissions.Complete,
+        ObligationPermissions.Complete, ObligationPermissions.Review,
         ReviewPermissions.Default, ReviewPermissions.Decide
     ];
 

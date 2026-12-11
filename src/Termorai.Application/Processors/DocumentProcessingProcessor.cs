@@ -15,6 +15,7 @@ using Termorai.Extraction;
 using Termorai.LiveUpdates;
 using Termorai.Managers.Documents;
 using Termorai.Managers.Extraction;
+using Termorai.Managers.Obligations;
 using Termorai.Managers.Risks;
 using Termorai.Models.Risks;
 using Termorai.Repositories.Documents;
@@ -48,6 +49,7 @@ public class DocumentProcessingProcessor : ITransientDependency
     private readonly ExtractionManager _extractionManager;
     private readonly RiskManager _riskManager;
     private readonly ObligationSynchronizer _obligationSynchronizer;
+    private readonly ObligationProposalManager _obligationProposalManager;
     private readonly IDocumentTextExtractor _documentTextExtractor;
     private readonly IEmbeddingProvider _embeddingProvider;
     private readonly IContractExtractionProvider _contractExtractionProvider;
@@ -71,6 +73,7 @@ public class DocumentProcessingProcessor : ITransientDependency
         ExtractionManager extractionManager,
         RiskManager riskManager,
         ObligationSynchronizer obligationSynchronizer,
+        ObligationProposalManager obligationProposalManager,
         IDocumentTextExtractor documentTextExtractor,
         IEmbeddingProvider embeddingProvider,
         IContractExtractionProvider contractExtractionProvider,
@@ -92,6 +95,7 @@ public class DocumentProcessingProcessor : ITransientDependency
         _extractionManager = extractionManager;
         _riskManager = riskManager;
         _obligationSynchronizer = obligationSynchronizer;
+        _obligationProposalManager = obligationProposalManager;
         _documentTextExtractor = documentTextExtractor;
         _embeddingProvider = embeddingProvider;
         _contractExtractionProvider = contractExtractionProvider;
@@ -282,6 +286,7 @@ public class DocumentProcessingProcessor : ITransientDependency
         }
 
         var failure = outcome.Failure ?? await ApplyStageAsync(run, version, outcome, cancellationToken);
+        var suggestions = failure is null && stage == ProcessingStage.FieldExtraction ? outcome.SuggestionsWaiting : 0;
         if (failure is null)
         {
             run.CompleteStage(now);
@@ -298,6 +303,13 @@ public class DocumentProcessingProcessor : ITransientDependency
         await _runRepository.UpdateAsync(run, cancellationToken: cancellationToken);
         document.SyncStatus(version.Id, run.ToDocumentStatus(), version.Language);
         await _documentRepository.UpdateAsync(document, autoSave: true, cancellationToken);
+
+        if (suggestions > 0)
+        {
+            await _localEventBus.PublishAsync(new WorkFinishedEto(
+                version.UploadedByUserId, run.TenantId, LiveEventKind.ObligationSuggestions, document.Id, document.Title,
+                Succeeded: true, FailureCode: null));
+        }
 
         if (run.IsFinished)
         {
@@ -343,6 +355,16 @@ public class DocumentProcessingProcessor : ITransientDependency
                 var extraction = outcome.Extraction!;
                 var versionChunks = await _chunkRepository.GetListByVersionAsync(version.Id, cancellationToken);
                 await _extractionManager.ApplyAsync(version, versionChunks, extraction, cancellationToken);
+                if (extraction.ObligationsFailed)
+                {
+                    run.AddWarning(ProcessingConstants.Warnings.ObligationSuggestionsFailed);
+                }
+                else
+                {
+                    outcome.SuggestionsWaiting = await _obligationProposalManager.ReplaceAsync(
+                        version, versionChunks, extraction.Obligations ?? [], extraction.Model, extraction.PromptVersion, cancellationToken);
+                }
+
                 run.RecordExtractionModel(extraction.Model, extraction.PromptVersion, extraction.SchemaVersion);
                 if (extraction.Truncated)
                 {

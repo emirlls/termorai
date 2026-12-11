@@ -33,6 +33,7 @@ public class DocumentPurger : ITransientDependency
     private readonly IDocumentProcessingRunRepository _documentProcessingRunRepository;
     private readonly ContractDocumentManager _contractDocumentManager;
     private readonly ObligationEvidenceManager _obligationEvidenceManager;
+    private readonly IObligationProposalRepository _obligationProposalRepository;
 
     public DocumentPurger(
         IDocumentChunkRepository documentChunkRepository,
@@ -46,7 +47,8 @@ public class DocumentPurger : ITransientDependency
         IConversationMessageRepository conversationMessageRepository,
         IDocumentProcessingRunRepository documentProcessingRunRepository,
         ContractDocumentManager contractDocumentManager,
-        ObligationEvidenceManager obligationEvidenceManager
+        ObligationEvidenceManager obligationEvidenceManager,
+        IObligationProposalRepository obligationProposalRepository
     )
     {
         _documentChunkRepository = documentChunkRepository;
@@ -61,6 +63,7 @@ public class DocumentPurger : ITransientDependency
         _documentProcessingRunRepository = documentProcessingRunRepository;
         _contractDocumentManager = contractDocumentManager;
         _obligationEvidenceManager = obligationEvidenceManager;
+        _obligationProposalRepository = obligationProposalRepository;
     }
 
     public async Task PurgeAsync(ContractDocument document, CancellationToken cancellationToken = default)
@@ -71,6 +74,7 @@ public class DocumentPurger : ITransientDependency
         await _riskFindingRepository.DeleteByDocumentAsync(document.Id, cancellationToken);
         await _obligationEvidenceManager.DeleteByDocumentAsync(document.Id, cancellationToken);
         await _obligationRepository.DeleteByDocumentAsync(document.Id, cancellationToken);
+        await _obligationProposalRepository.DeleteByDocumentAsync(document.Id, cancellationToken);
         await _versionChangeReviewRepository.DeleteByDocumentAsync(document.Id, cancellationToken);
         await _reviewTaskRepository.DeleteByDocumentAsync(document.Id, cancellationToken);
 

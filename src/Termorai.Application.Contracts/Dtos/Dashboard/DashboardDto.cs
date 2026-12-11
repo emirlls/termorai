@@ -11,5 +11,6 @@ public record DashboardDto(
     IReadOnlyList<UpcomingContractDto> UpcomingExpirations,
     long MyOpenReviewTasks,
     long OverdueObligations,
-    IReadOnlyList<ObligationDto> UpcomingObligations
+    IReadOnlyList<ObligationDto> UpcomingObligations,
+    long PendingObligationSuggestions
 );

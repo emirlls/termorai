@@ -20,5 +20,8 @@ public class ObligationUpdateDtoValidator : AbstractValidator<ObligationUpdateDt
         RuleFor(x => x.OffsetValue).InclusiveBetween(-ObligationConstants.MaxOffset, ObligationConstants.MaxOffset).When(x => x.OffsetValue.HasValue);
         RuleFor(x => x.Recurrence).Must(r => r is null or ObligationRecurrence.None)
             .When(x => x.Anchor is { } anchor && anchor != ObligationAnchor.FixedDate);
+        RuleFor(x => x.Category).IsInEnum().When(x => x.Category is not null);
+        RuleFor(x => x.Priority).IsInEnum().When(x => x.Priority is not null);
+        RuleFor(x => x.ResponsibleParty).IsInEnum().When(x => x.ResponsibleParty is not null);
     }
 }

@@ -43,7 +43,8 @@ public class ObligationAppService : TermoraiAppService, IObligationAppService
     private readonly ObligationMapper _obligationMapper;
     private readonly IObligationEvidenceRepository _evidenceRepository;
     private readonly ObligationEvidenceManager _evidenceManager;
-    private readonly IExtractedFieldRepository _extractedFieldRepository;
+    private readonly ObligationManager _obligationManager;
+    private readonly IObligationProposalRepository _proposalRepository;
     private readonly IWorkspaceSettingsRepository _workspaceSettingsRepository;
     private readonly WorkCalendarProvider _workCalendarProvider;
 
@@ -58,7 +59,8 @@ public class ObligationAppService : TermoraiAppService, IObligationAppService
         ObligationMapper obligationMapper,
         IObligationEvidenceRepository evidenceRepository,
         ObligationEvidenceManager evidenceManager,
-        IExtractedFieldRepository extractedFieldRepository,
+        ObligationManager obligationManager,
+        IObligationProposalRepository proposalRepository,
         IWorkspaceSettingsRepository workspaceSettingsRepository,
         WorkCalendarProvider workCalendarProvider
     )
@@ -73,7 +75,8 @@ public class ObligationAppService : TermoraiAppService, IObligationAppService
         _obligationMapper = obligationMapper;
         _evidenceRepository = evidenceRepository;
         _evidenceManager = evidenceManager;
-        _extractedFieldRepository = extractedFieldRepository;
+        _obligationManager = obligationManager;
+        _proposalRepository = proposalRepository;
         _workspaceSettingsRepository = workspaceSettingsRepository;
         _workCalendarProvider = workCalendarProvider;
     }
@@ -143,6 +146,7 @@ public class ObligationAppService : TermoraiAppService, IObligationAppService
         var obligation = Obligation.CreateManual(
             GuidGenerator.Create(), document.TenantId!.Value, document.Id, input.Title, input.Description, schedule, scheduledDate,
             input.BusinessDayRule, input.Recurrence, input.ReminderDaysBefore, calendar);
+        obligation.Classify(input.Category, input.Priority, input.ResponsibleParty);
         obligation.SetAssignees(assignees);
         await _obligationRepository.InsertAsync(obligation, autoSave: true, cancellationToken);
         await _auditManager.RecordAsync(userId, AuditAction.ObligationCreated, document.CollectionId, document.Id, obligation.Id,
@@ -156,6 +160,8 @@ public class ObligationAppService : TermoraiAppService, IObligationAppService
         var (obligation, document) = await GetObligationAsync(id, cancellationToken);
         var calendar = await _workCalendarProvider.GetAsync(cancellationToken);
         obligation.Update(input.Title, input.Description, input.Recurrence, input.ReminderDaysBefore);
+        obligation.Classify(input.Category ?? obligation.Category, input.Priority ?? obligation.Priority,
+            input.ResponsibleParty ?? obligation.ResponsibleParty);
         if (obligation.IsDerived)
         {
             if (input.Anchor is not null || input.DueDate is not null)
@@ -250,6 +256,10 @@ public class ObligationAppService : TermoraiAppService, IObligationAppService
         }
 
         await _evidenceManager.DeleteByObligationsAsync([obligation.Id], cancellationToken);
+        // The suggestion it was approved from can be decided again.
+        var proposals = await _proposalRepository.GetListByObligationAsync(obligation.Id, cancellationToken);
+        proposals.ForEach(p => p.Reopen());
+        await _proposalRepository.UpdateManyAsync(proposals, cancellationToken: cancellationToken);
         await _obligationRepository.DeleteAsync(obligation, autoSave: true, cancellationToken);
         await _auditManager.RecordAsync(CurrentUser.GetId(), AuditAction.ObligationDeleted, document.CollectionId, document.Id, obligation.Id,
             obligation.Title, cancellationToken);
@@ -300,27 +310,13 @@ public class ObligationAppService : TermoraiAppService, IObligationAppService
             : throw new BusinessException(ExceptionCodes.Obligation.EvidenceNotFound);
     }
 
-    /// <summary>The fixed date, or the contract date of the current version moved by the schedule's offset.</summary>
-    private async Task<DateOnly> ResolveAsync(
+    private Task<DateOnly> ResolveAsync(
         ContractDocument document,
         ObligationSchedule schedule,
         DateOnly? fixedDate,
         WorkCalendar calendar,
         CancellationToken cancellationToken
-    )
-    {
-        if (!schedule.IsRelative)
-        {
-            return fixedDate ?? throw new BusinessException(ExceptionCodes.Obligation.InvalidState);
-        }
-
-        var fields = document.CurrentVersionId is { } versionId
-            ? await _extractedFieldRepository.GetListByVersionAsync(versionId, cancellationToken)
-            : [];
-        var anchorValue = ObligationDeriver.AnchorValue(ObligationManager.ToValues(fields), schedule.Anchor)
-                          ?? throw new BusinessException(ExceptionCodes.Obligation.AnchorMissing);
-        return schedule.Resolve(anchorValue, calendar);
-    }
+    ) => _obligationManager.ResolveAsync(document, schedule, fixedDate, calendar, cancellationToken);
 
     private ObligationDto ToDto(Obligation obligation, ContractDocument? document, IEnumerable<ObligationEvidence>? evidence = null) =>
         _obligationMapper.ToDto(obligation, document?.Title, document?.DepartmentId, Today, evidence);

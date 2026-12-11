@@ -14,10 +14,10 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from app import assistant_service, contract_service, embedding_service, field_rules, structured_chat
+from app import assistant_service, contract_service, embedding_service, field_rules, obligation_rules, structured_chat
 from app.answer_schema import answer_schema
 from app.assistant_schemas import AssistantAnswer
-from app.contract_schemas import ModelClauseList, ModelFieldList
+from app.contract_schemas import ModelClauseList, ModelFieldList, ModelObligationList
 
 
 @dataclass(frozen=True)
@@ -43,15 +43,19 @@ CONTRACT_EXTRACTION = PromptVersion(
     (
         contract_service.FIELDS_PROMPT,
         contract_service.CLAUSES_PROMPT,
+        contract_service.OBLIGATIONS_PROMPT,
         structured_chat.REPAIR_PROMPT,
         schema_text(ModelFieldList),
         schema_text(ModelClauseList),
+        schema_text(ModelObligationList),
         # The hints and topic groups are part of what the model is asked; the patterns decide values without it.
         json.dumps(field_rules.FIELD_HINTS, sort_keys=True, ensure_ascii=False),
         json.dumps(field_rules.FIELD_GROUPS, sort_keys=True, ensure_ascii=False),
         json.dumps(field_rules.GROUP_KEYWORDS, sort_keys=True, ensure_ascii=False),
         json.dumps(field_rules.SUPPORT_KEYWORDS, sort_keys=True, ensure_ascii=False),
         Path(field_rules.__file__).read_text(encoding="utf-8").replace("\r\n", "\n"),
+        # Which passages are sent for obligations and how a date rule is read from a quote.
+        Path(obligation_rules.__file__).read_text(encoding="utf-8").replace("\r\n", "\n"),
     ),
 )
 ASSISTANT = PromptVersion(

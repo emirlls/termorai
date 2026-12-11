@@ -45,7 +45,14 @@ public class ObligationMapper : ITransientDependency
             obligation.CompletionNote,
             obligation.CreationTime,
             departmentId,
-            (evidence ?? []).Select(ToDto).ToList()
+            (evidence ?? []).Select(ToDto).ToList(),
+            obligation.Category,
+            obligation.Priority,
+            obligation.ResponsibleParty,
+            obligation.ProposalId,
+            obligation.SourceExcerpt,
+            obligation.SourceClauseNumber,
+            obligation.SourcePageNumber
         );
     }
 
