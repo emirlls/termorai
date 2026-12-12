@@ -162,6 +162,21 @@
     "Email:ObligationReminder:Body": "{0} — {1}",
     "Email:ObligationReminder:DueDate": "Son tarih: {0}",
     "Email:ObligationReminder:Button": "Sözleşmeyi aç",
-    "Email:ObligationReminder:Why": "Bu e-postayı, Termorai'de bu yükümlülüğün sorumlusu ya da sözleşmenin sahibi olduğun için aldın."
+    "Email:ObligationReminder:Why": "Bu e-postayı, Termorai'de bu yükümlülüğün sorumlusu ya da sözleşmenin sahibi olduğun için aldın.",
+    "Email:WorkspaceInvitation:Subject": "Termorai'de {0} çalışma alanına davet edildin",
+    "Email:WorkspaceInvitation:Title": "Bir çalışma alanına davet edildin",
+    "Email:WorkspaceInvitation:Body": "Termorai'de {0} çalışma alanına {1} rolüyle katılman için davet edildin. Termorai, sözleşmeleri ve tarihli yükümlülükleri ekibinle birlikte takip etmeni sağlar.",
+    "Email:WorkspaceInvitation:Button": "Daveti kabul et",
+    "Email:WorkspaceInvitation:Validity": "Bu davet {0} tarihine kadar geçerlidir ve yalnızca bir kez kullanılabilir.",
+    "Email:WorkspaceInvitation:HowTo": "Daveti kabul etmek için bu e-posta adresiyle bir Termorai hesabına giriş yapman ve adresini doğrulamış olman gerekir. Hesabın yoksa bağlantıyı açtığında önce kayıt olabilirsin.",
+    "Email:WorkspaceInvitation:Code": "Bağlantı açılmazsa, Termorai'de \"Davet kodum var\" sayfasına şu kodu yapıştırabilirsin:",
+    "Email:WorkspaceInvitation:NotYou": "Bu daveti beklemiyorsan bu e-postayı yok sayabilirsin.",
+    "Enum:WorkspaceRole.TenantAdmin": "Yönetici",
+    "Enum:WorkspaceRole.ContractManager": "Sözleşme yöneticisi",
+    "Enum:WorkspaceRole.Reviewer": "İnceleyici",
+    "Enum:WorkspaceRole.Reader": "Okuyucu",
+    "Enum:WorkspaceRole.Auditor": "Denetçi",
+    "Enum:WorkspaceRole.DepartmentManager": "Departman yöneticisi",
+    "Enum:WorkspaceRole.Employee": "Çalışan"
   }
 }

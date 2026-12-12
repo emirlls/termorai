@@ -10,6 +10,7 @@ public static class TermoraiEmailTemplates
     public const string PasswordReset = "Termorai.Email.PasswordReset";
     public const string EmailConfirmation = "Termorai.Email.EmailConfirmation";
     public const string ObligationReminder = "Termorai.Email.ObligationReminder";
+    public const string WorkspaceInvitation = "Termorai.Email.WorkspaceInvitation";
 }
 
 /// <summary>
@@ -28,7 +29,9 @@ public class TermoraiEmailTemplateDefinitionProvider : TemplateDefinitionProvide
             new TemplateDefinition(TermoraiEmailTemplates.EmailConfirmation, localizationResource: typeof(TermoraiResource), layout: TermoraiEmailTemplates.Layout)
                 .WithVirtualFilePath("/Emailing/Templates/EmailConfirmation.tpl", isInlineLocalized: true),
             new TemplateDefinition(TermoraiEmailTemplates.ObligationReminder, localizationResource: typeof(TermoraiResource), layout: TermoraiEmailTemplates.Layout)
-                .WithVirtualFilePath("/Emailing/Templates/ObligationReminder.tpl", isInlineLocalized: true)
+                .WithVirtualFilePath("/Emailing/Templates/ObligationReminder.tpl", isInlineLocalized: true),
+            new TemplateDefinition(TermoraiEmailTemplates.WorkspaceInvitation, localizationResource: typeof(TermoraiResource), layout: TermoraiEmailTemplates.Layout)
+                .WithVirtualFilePath("/Emailing/Templates/WorkspaceInvitation.tpl", isInlineLocalized: true)
         );
     }
 }
