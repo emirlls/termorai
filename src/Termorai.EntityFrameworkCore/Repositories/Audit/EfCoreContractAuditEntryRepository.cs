@@ -9,6 +9,7 @@ using Termorai.EntityFrameworkCore;
 using Termorai.Enums;
 using Volo.Abp.Domain.Repositories.EntityFrameworkCore;
 using Volo.Abp.EntityFrameworkCore;
+using Volo.Abp.MultiTenancy;
 
 namespace Termorai.Repositories.Audit;
 
@@ -49,6 +50,45 @@ public class EfCoreContractAuditEntryRepository
     {
         return await Filter(await GetQueryableAsync(), action, actorUserId, documentId, from, to)
             .LongCountAsync(GetCancellationToken(cancellationToken));
+    }
+
+    public async Task<List<ContractAuditEntry>> GetFilteredListAcrossTenantsAsync(
+        Guid? tenantId,
+        AuditAction? action,
+        Guid? actorUserId,
+        DateTime? from,
+        DateTime? to,
+        int skipCount,
+        int maxResultCount,
+        CancellationToken cancellationToken = default
+    )
+    {
+        using (DataFilter.Disable<IMultiTenant>())
+        {
+            return await Filter(await GetQueryableAsync(), action, actorUserId, null, from, to)
+                .Where(e => tenantId == null || e.TenantId == tenantId)
+                .OrderByDescending(e => e.OccurredAt)
+                .Skip(skipCount)
+                .Take(maxResultCount)
+                .ToListAsync(GetCancellationToken(cancellationToken));
+        }
+    }
+
+    public async Task<long> GetFilteredCountAcrossTenantsAsync(
+        Guid? tenantId,
+        AuditAction? action,
+        Guid? actorUserId,
+        DateTime? from,
+        DateTime? to,
+        CancellationToken cancellationToken = default
+    )
+    {
+        using (DataFilter.Disable<IMultiTenant>())
+        {
+            return await Filter(await GetQueryableAsync(), action, actorUserId, null, from, to)
+                .Where(e => tenantId == null || e.TenantId == tenantId)
+                .LongCountAsync(GetCancellationToken(cancellationToken));
+        }
     }
 
     private static IQueryable<ContractAuditEntry> Filter(

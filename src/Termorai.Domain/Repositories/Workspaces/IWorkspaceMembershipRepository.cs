@@ -24,6 +24,11 @@ public interface IWorkspaceMembershipRepository : IRepository<WorkspaceMembershi
     /// <summary>Which of the given users are active members of the current workspace.</summary>
     Task<List<Guid>> GetActiveUserIdsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default);
 
+    /// <summary>Every membership, active or not, of the given users in every workspace.</summary>
+    Task<List<WorkspaceMembership>> GetListByUserIdsAcrossTenantsAsync(
+        IReadOnlyCollection<Guid> userIds,
+        CancellationToken cancellationToken = default);
+
     /// <summary>The number of active members of each given workspace; workspaces without members are left out.</summary>
     Task<Dictionary<Guid, int>> GetActiveCountsByTenantAcrossTenantsAsync(
         IReadOnlyCollection<Guid> tenantIds,
