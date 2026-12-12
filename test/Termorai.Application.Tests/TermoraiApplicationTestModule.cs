@@ -10,13 +10,16 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using NSubstitute;
 using Volo.Abp.Authorization.Permissions;
 using Volo.Abp.BackgroundWorkers;
 using Volo.Abp.BlobStoring;
 using Volo.Abp.EntityFrameworkCore;
 using Volo.Abp.EntityFrameworkCore.Sqlite;
+using Volo.Abp.Identity;
 using Volo.Abp.Modularity;
 using Volo.Abp.PermissionManagement;
+using Volo.Abp.TenantManagement;
 using Volo.Abp.Timing;
 using Volo.Abp.Uow;
 
@@ -68,6 +71,9 @@ public class TermoraiApplicationTestModule : AbpModule
         context.Services.Replace(ServiceDescriptor.Transient<IWorkspacePermissionSynchronizer>(provider =>
             provider.GetRequiredService<FakeWorkspacePermissionStore>()));
         context.Services.Replace(ServiceDescriptor.Transient<IPermissionChecker, TestPermissionChecker>());
+        // Only constructor-injected by services under test that never reach them here (tenants and users are in the host database).
+        context.Services.TryAddSingleton(_ => Substitute.For<ITenantRepository>());
+        context.Services.TryAddSingleton(_ => Substitute.For<IIdentityUserRepository>());
 
         var connection = CreateDatabaseAndGetConnection();
         Configure<AbpDbContextOptions>(options =>

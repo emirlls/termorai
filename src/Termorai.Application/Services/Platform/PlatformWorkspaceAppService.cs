@@ -11,6 +11,7 @@ using Termorai.Managers.Workspaces;
 using Termorai.Permissions.Platform;
 using Termorai.Profiles.Workspaces;
 using Termorai.Repositories.Workspaces;
+using Termorai.Workspaces;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Authorization;
@@ -28,6 +29,7 @@ public class PlatformWorkspaceAppService : TermoraiAppService, IPlatformWorkspac
     private readonly WorkspaceInvitationManager _workspaceInvitationManager;
     private readonly RiskManager _riskManager;
     private readonly WorkspaceMapper _workspaceMapper;
+    private readonly IWorkspaceInvitationMailer _workspaceInvitationMailer;
 
     public PlatformWorkspaceAppService(
         ITenantRepository tenantRepository,
@@ -35,7 +37,8 @@ public class PlatformWorkspaceAppService : TermoraiAppService, IPlatformWorkspac
         IWorkspaceMembershipRepository workspaceMembershipRepository,
         WorkspaceInvitationManager workspaceInvitationManager,
         RiskManager riskManager,
-        WorkspaceMapper workspaceMapper
+        WorkspaceMapper workspaceMapper,
+        IWorkspaceInvitationMailer workspaceInvitationMailer
     )
     {
         _tenantRepository = tenantRepository;
@@ -44,6 +47,7 @@ public class PlatformWorkspaceAppService : TermoraiAppService, IPlatformWorkspac
         _workspaceInvitationManager = workspaceInvitationManager;
         _riskManager = riskManager;
         _workspaceMapper = workspaceMapper;
+        _workspaceInvitationMailer = workspaceInvitationMailer;
     }
 
     public async Task<PagedResultDto<PlatformWorkspaceDto>> GetListAsync(PlatformWorkspaceListInput input, CancellationToken cancellationToken = default)
@@ -80,9 +84,14 @@ public class PlatformWorkspaceAppService : TermoraiAppService, IPlatformWorkspac
                 input.ValidityHours ?? WorkspaceInvitationConstants.DefaultValidityHours,
                 cancellationToken);
 
+            var emailSent = await _workspaceInvitationMailer.SendAsync(
+                new WorkspaceInvitationMail(input.AdminEmail.Trim(), tenant.Name, created.Invitation.Role, created.Token,
+                    created.Invitation.ExpiresAt),
+                cancellationToken);
+
             return new PlatformWorkspaceCreatedDto(
                 new PlatformWorkspaceDto(tenant.Id, tenant.Name, tenant.CreationTime, 0),
-                _workspaceMapper.ToDto(created.Invitation, created.Token));
+                _workspaceMapper.ToDto(created.Invitation, created.Token, emailSent));
         }
     }
 

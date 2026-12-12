@@ -8,7 +8,7 @@ namespace Termorai.Profiles.Workspaces;
 
 public class WorkspaceMapper : ITransientDependency
 {
-    public WorkspaceInvitationDto ToDto(WorkspaceInvitation invitation, string? token = null)
+    public WorkspaceInvitationDto ToDto(WorkspaceInvitation invitation, string? token = null, bool emailSent = false)
     {
         return new WorkspaceInvitationDto(
             invitation.Id,
@@ -18,7 +18,8 @@ public class WorkspaceMapper : ITransientDependency
             invitation.ExpiresAt,
             invitation.AcceptedAt is not null,
             invitation.IsRevoked,
-            token
+            token,
+            emailSent
         );
     }
 

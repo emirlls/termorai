@@ -162,6 +162,21 @@
     "Email:ObligationReminder:Body": "{0} — {1}",
     "Email:ObligationReminder:DueDate": "Due date: {0}",
     "Email:ObligationReminder:Button": "Open the contract",
-    "Email:ObligationReminder:Why": "You receive this e-mail because you are responsible for this obligation or own the contract in Termorai."
+    "Email:ObligationReminder:Why": "You receive this e-mail because you are responsible for this obligation or own the contract in Termorai.",
+    "Email:WorkspaceInvitation:Subject": "You are invited to the {0} workspace on Termorai",
+    "Email:WorkspaceInvitation:Title": "You are invited to a workspace",
+    "Email:WorkspaceInvitation:Body": "You are invited to join the {0} workspace on Termorai as {1}. Termorai lets you and your team keep track of contracts and their dated obligations.",
+    "Email:WorkspaceInvitation:Button": "Accept the invitation",
+    "Email:WorkspaceInvitation:Validity": "This invitation is valid until {0} and can be used once.",
+    "Email:WorkspaceInvitation:HowTo": "To accept it, sign in to Termorai with this e-mail address and confirm the address. If you have no account yet, you can sign up after opening the link.",
+    "Email:WorkspaceInvitation:Code": "If the link does not open, paste this code on the \"I have an invitation\" page in Termorai:",
+    "Email:WorkspaceInvitation:NotYou": "If you were not expecting this invitation, you can ignore this e-mail.",
+    "Enum:WorkspaceRole.TenantAdmin": "Administrator",
+    "Enum:WorkspaceRole.ContractManager": "Contract manager",
+    "Enum:WorkspaceRole.Reviewer": "Reviewer",
+    "Enum:WorkspaceRole.Reader": "Reader",
+    "Enum:WorkspaceRole.Auditor": "Auditor",
+    "Enum:WorkspaceRole.DepartmentManager": "Department manager",
+    "Enum:WorkspaceRole.Employee": "Employee"
   }
 }

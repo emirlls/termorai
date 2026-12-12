@@ -13,8 +13,10 @@ using Termorai.Managers.Workspaces;
 using Termorai.Permissions.Workspaces;
 using Termorai.Profiles.Workspaces;
 using Termorai.Repositories.Workspaces;
+using Termorai.Workspaces;
 using Volo.Abp;
 using Volo.Abp.Identity;
+using Volo.Abp.MultiTenancy;
 using Volo.Abp.TenantManagement;
 using Volo.Abp.Users;
 
@@ -32,6 +34,8 @@ public class WorkspaceInvitationAppService : TermoraiAppService, IWorkspaceInvit
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdentityUserRepository _identityUserRepository;
     private readonly WorkspaceMapper _workspaceMapper;
+    private readonly IWorkspaceInvitationMailer _workspaceInvitationMailer;
+    private readonly ITenantStore _tenantStore;
 
     public WorkspaceInvitationAppService(
         IWorkspaceInvitationRepository workspaceInvitationRepository,
@@ -42,7 +46,9 @@ public class WorkspaceInvitationAppService : TermoraiAppService, IWorkspaceInvit
         AuditManager auditManager,
         ITenantRepository tenantRepository,
         IIdentityUserRepository identityUserRepository,
-        WorkspaceMapper workspaceMapper
+        WorkspaceMapper workspaceMapper,
+        IWorkspaceInvitationMailer workspaceInvitationMailer,
+        ITenantStore tenantStore
     )
     {
         _workspaceInvitationRepository = workspaceInvitationRepository;
@@ -54,6 +60,8 @@ public class WorkspaceInvitationAppService : TermoraiAppService, IWorkspaceInvit
         _tenantRepository = tenantRepository;
         _identityUserRepository = identityUserRepository;
         _workspaceMapper = workspaceMapper;
+        _workspaceInvitationMailer = workspaceInvitationMailer;
+        _tenantStore = tenantStore;
     }
 
     [Authorize(WorkspacePermissions.Invite)]
@@ -69,7 +77,14 @@ public class WorkspaceInvitationAppService : TermoraiAppService, IWorkspaceInvit
 
         await _auditManager.RecordAsync(CurrentUser.GetId(), AuditAction.MemberInvited, targetId: created.Invitation.Id,
             details: input.Role.ToString(), cancellationToken: cancellationToken);
-        return _workspaceMapper.ToDto(created.Invitation, created.Token);
+
+        // The resolved workspace normally carries its name; the store is the fallback for a context set by id only.
+        var workspaceName = CurrentTenant.Name ?? (await _tenantStore.FindAsync(membership.TenantId.Value))?.Name ?? string.Empty;
+        var emailSent = await _workspaceInvitationMailer.SendAsync(
+            new WorkspaceInvitationMail(input.Email.Trim(), workspaceName, created.Invitation.Role, created.Token,
+                created.Invitation.ExpiresAt),
+            cancellationToken);
+        return _workspaceMapper.ToDto(created.Invitation, created.Token, emailSent);
     }
 
     [Authorize(WorkspacePermissions.Invite)]
