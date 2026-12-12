@@ -27,4 +27,23 @@ public interface IContractAuditEntryRepository : IRepository<ContractAuditEntry,
         DateTime? from,
         DateTime? to,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Entries of every workspace, or of <paramref name="tenantId"/> only, newest first; for the platform administrator.</summary>
+    Task<List<ContractAuditEntry>> GetFilteredListAcrossTenantsAsync(
+        Guid? tenantId,
+        AuditAction? action,
+        Guid? actorUserId,
+        DateTime? from,
+        DateTime? to,
+        int skipCount,
+        int maxResultCount,
+        CancellationToken cancellationToken = default);
+
+    Task<long> GetFilteredCountAcrossTenantsAsync(
+        Guid? tenantId,
+        AuditAction? action,
+        Guid? actorUserId,
+        DateTime? from,
+        DateTime? to,
+        CancellationToken cancellationToken = default);
 }

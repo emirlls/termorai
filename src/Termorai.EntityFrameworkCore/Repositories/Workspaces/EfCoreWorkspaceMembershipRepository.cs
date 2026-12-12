@@ -64,6 +64,20 @@ public class EfCoreWorkspaceMembershipRepository
             .ToListAsync(GetCancellationToken(cancellationToken));
     }
 
+    public async Task<List<WorkspaceMembership>> GetListByUserIdsAcrossTenantsAsync(
+        IReadOnlyCollection<Guid> userIds,
+        CancellationToken cancellationToken = default
+    )
+    {
+        using (DataFilter.Disable<IMultiTenant>())
+        {
+            return await (await GetQueryableAsync())
+                .Where(m => userIds.Contains(m.UserId))
+                .OrderBy(m => m.JoinedAt)
+                .ToListAsync(GetCancellationToken(cancellationToken));
+        }
+    }
+
     public async Task<Dictionary<Guid, int>> GetActiveCountsByTenantAcrossTenantsAsync(
         IReadOnlyCollection<Guid> tenantIds,
         CancellationToken cancellationToken = default
