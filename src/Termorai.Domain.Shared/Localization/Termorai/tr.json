@@ -177,6 +177,8 @@
     "Enum:WorkspaceRole.Reader": "Okuyucu",
     "Enum:WorkspaceRole.Auditor": "Denetçi",
     "Enum:WorkspaceRole.DepartmentManager": "Departman yöneticisi",
-    "Enum:WorkspaceRole.Employee": "Çalışan"
+    "Enum:WorkspaceRole.Employee": "Çalışan",
+    "Termorai:Platform:003": "Çalışma alanları şu an yalnızca davetle açılıyor. Yöneticinizden davet isteyin.",
+    "Termorai:Platform:004": "Zaten bir çalışma alanına üyesiniz; yeni bir şirket ancak davetle eklenebilir."
   }
 }

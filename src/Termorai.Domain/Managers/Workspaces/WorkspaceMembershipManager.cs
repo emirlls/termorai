@@ -53,6 +53,13 @@ public class WorkspaceMembershipManager : DomainService
         return membership;
     }
 
+    /// <summary>Makes the user the first administrator of a workspace that was just created for them.</summary>
+    public async Task<WorkspaceMembership> AddFounderAsync(Guid tenantId, Guid userId, CancellationToken cancellationToken = default)
+    {
+        var membership = new WorkspaceMembership(GuidGenerator.Create(), tenantId, userId, WorkspaceRole.TenantAdmin, Clock.Now);
+        return await _workspaceMembershipRepository.InsertAsync(membership, autoSave: true, cancellationToken);
+    }
+
     /// <summary>Changes a member's role; the last active administrator cannot give up the role.</summary>
     public async Task<WorkspaceMembership> ChangeRoleAsync(
         WorkspaceMembership membership,
