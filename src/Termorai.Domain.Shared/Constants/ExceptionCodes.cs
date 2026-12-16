@@ -177,6 +177,8 @@ public static class ExceptionCodes
         private const string CodePrefix = $"{Prefix}Platform:";
         public const string WorkspaceNotFound = $"{CodePrefix}001";
         public const string WorkspaceNameTaken = $"{CodePrefix}002";
+        public const string SelfServiceDisabled = $"{CodePrefix}003";
+        public const string AlreadyInWorkspace = $"{CodePrefix}004";
     }
 
     public static class MyAccount

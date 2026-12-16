@@ -177,6 +177,8 @@
     "Enum:WorkspaceRole.Reader": "Reader",
     "Enum:WorkspaceRole.Auditor": "Auditor",
     "Enum:WorkspaceRole.DepartmentManager": "Department manager",
-    "Enum:WorkspaceRole.Employee": "Employee"
+    "Enum:WorkspaceRole.Employee": "Employee",
+    "Termorai:Platform:003": "Workspaces are opened by invitation only at the moment. Ask your administrator for an invitation.",
+    "Termorai:Platform:004": "You are already a member of a workspace; another company can only be added by invitation."
   }
 }

@@ -6,13 +6,11 @@ using Microsoft.AspNetCore.Authorization;
 using Termorai.Constants;
 using Termorai.Dtos.Platform;
 using Termorai.Enums;
-using Termorai.Managers.Risks;
 using Termorai.Managers.Workspaces;
 using Termorai.Permissions.Platform;
 using Termorai.Profiles.Workspaces;
 using Termorai.Repositories.Workspaces;
 using Termorai.Workspaces;
-using Volo.Abp;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Authorization;
 using Volo.Abp.TenantManagement;
@@ -24,28 +22,25 @@ namespace Termorai.Services.Platform;
 public class PlatformWorkspaceAppService : TermoraiAppService, IPlatformWorkspaceAppService
 {
     private readonly ITenantRepository _tenantRepository;
-    private readonly ITenantManager _tenantManager;
     private readonly IWorkspaceMembershipRepository _workspaceMembershipRepository;
     private readonly WorkspaceInvitationManager _workspaceInvitationManager;
-    private readonly RiskManager _riskManager;
+    private readonly WorkspaceProvisioner _workspaceProvisioner;
     private readonly WorkspaceMapper _workspaceMapper;
     private readonly IWorkspaceInvitationMailer _workspaceInvitationMailer;
 
     public PlatformWorkspaceAppService(
         ITenantRepository tenantRepository,
-        ITenantManager tenantManager,
         IWorkspaceMembershipRepository workspaceMembershipRepository,
         WorkspaceInvitationManager workspaceInvitationManager,
-        RiskManager riskManager,
+        WorkspaceProvisioner workspaceProvisioner,
         WorkspaceMapper workspaceMapper,
         IWorkspaceInvitationMailer workspaceInvitationMailer
     )
     {
         _tenantRepository = tenantRepository;
-        _tenantManager = tenantManager;
         _workspaceMembershipRepository = workspaceMembershipRepository;
         _workspaceInvitationManager = workspaceInvitationManager;
-        _riskManager = riskManager;
+        _workspaceProvisioner = workspaceProvisioner;
         _workspaceMapper = workspaceMapper;
         _workspaceInvitationMailer = workspaceInvitationMailer;
     }
@@ -66,17 +61,10 @@ public class PlatformWorkspaceAppService : TermoraiAppService, IPlatformWorkspac
     public async Task<PlatformWorkspaceCreatedDto> CreateAsync(PlatformWorkspaceCreateDto input, CancellationToken cancellationToken = default)
     {
         EnsureHost();
-        if (await _tenantRepository.FindByNameAsync(input.Name.Trim(), includeDetails: false, cancellationToken) is not null)
-        {
-            throw new BusinessException(ExceptionCodes.Platform.WorkspaceNameTaken);
-        }
-
-        var tenant = await _tenantManager.CreateAsync(input.Name.Trim());
-        await _tenantRepository.InsertAsync(tenant, autoSave: true, cancellationToken);
+        var tenant = await _workspaceProvisioner.CreateAsync(input.Name, cancellationToken);
 
         using (CurrentTenant.Change(tenant.Id))
         {
-            await _riskManager.SeedDefaultsAsync(tenant.Id, cancellationToken);
             var created = await _workspaceInvitationManager.CreateAsync(
                 tenant.Id,
                 input.AdminEmail,
